@@ -1,0 +1,903 @@
+import {
+  CylinderGeometry,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  Object3D,
+  Shape,
+  ShapeGeometry,
+  Vector3,
+  type BufferGeometry,
+  type Material,
+} from 'three';
+import {
+  minWallTop,
+  roofPitchDeg,
+  roofRise,
+  wallLength,
+  wallTopAt,
+  type Catalog,
+  type CatalogColor,
+  type GarageConfig,
+  type Opening,
+  type Wall,
+} from '@garage/shared';
+import { beam, beamMatrix, box, flipped, quad, sharedUnitBox, type V3 } from './helpers.js';
+import { MaterialLibrary } from './materials.js';
+
+export const WALLS: Wall[] = ['front', 'back', 'left', 'right'];
+
+/** Constants of the visual model (metres). */
+export const MODEL = {
+  eaveOverhang: 0.14,
+  gableOverhang: 0.08,
+  roofThickness: 0.035,
+  wallInset: 0.025,
+  cornerTrim: 0.075,
+  trimThickness: 0.012,
+  frameWidth: 0.05,
+  frameDepth: 0.035,
+  leafInset: 0.03,
+  gutterRadius: 0.065,
+  downpipeRadius: 0.04,
+} as const;
+
+export interface BuildOptions {
+  /** Shared across rebuilds; created internally when omitted. */
+  materials?: MaterialLibrary;
+  /** Skip the inner steel frame (lighter exports). */
+  frame?: boolean;
+  /** 0 = closed, 1 = open. */
+  open?: number;
+}
+
+export interface GarageModel {
+  root: Group;
+  /** Groups of each opening, keyed by opening id (for picking and dragging). */
+  openings: Map<string, Group>;
+  setOpen(t: number): void;
+  /** Dispose geometries owned by this build (materials stay in the library). */
+  dispose(): void;
+}
+
+interface Ctx {
+  config: GarageConfig;
+  catalog: Catalog;
+  mats: MaterialLibrary;
+  wallColor: CatalogColor;
+  roofColor: CatalogColor;
+  trimColor: CatalogColor;
+  addons: Set<string>;
+  animators: ((t: number) => void)[];
+}
+
+function findColor(catalog: Catalog, id: string): CatalogColor {
+  return (
+    catalog.colors.find((c) => c.id === id) ??
+    catalog.colors[0] ?? {
+      id: 'fallback',
+      name: { pl: '—' },
+      code: null,
+      hex: '#A9AEB2',
+      finish: 'galvanized',
+    }
+  );
+}
+
+function addonKinds(config: GarageConfig, catalog: Catalog): Set<string> {
+  const kinds = new Set<string>();
+  for (const id of config.addons) {
+    const a = catalog.addons.find((x) => x.id === id);
+    if (a) kinds.add(a.kind);
+  }
+  return kinds;
+}
+
+/** Position and orientation of a wall's local frame (x along wall, +z outward). */
+export function wallFrame(config: GarageConfig, wall: Wall): { position: V3; rotationY: number } {
+  const hw = config.width / 2;
+  const hl = config.length / 2;
+  switch (wall) {
+    case 'front':
+      return { position: [0, 0, hl], rotationY: 0 };
+    case 'back':
+      return { position: [0, 0, -hl], rotationY: Math.PI };
+    case 'left':
+      return { position: [-hw, 0, 0], rotationY: -Math.PI / 2 };
+    case 'right':
+      return { position: [hw, 0, 0], rotationY: Math.PI / 2 };
+  }
+}
+
+function sillOf(ctx: Ctx, o: Opening): number {
+  return ctx.catalog.openings.find((m) => m.id === o.model)?.sill ?? 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Walls                                                               */
+/* ------------------------------------------------------------------ */
+
+function buildWall(ctx: Ctx, wall: Wall): Group {
+  const { config, catalog } = ctx;
+  const len = wallLength(config, wall);
+  const s0 = -len / 2;
+  const s1 = len / 2;
+  const roof = catalog.roof;
+  const apex = config.roof.type === 'gable' && (wall === 'front' || wall === 'back');
+
+  const shape = new Shape();
+  shape.moveTo(s0, 0);
+  shape.lineTo(s1, 0);
+  shape.lineTo(s1, wallTopAt(config, roof, wall, s1));
+  if (apex) shape.lineTo(0, wallTopAt(config, roof, wall, 0));
+  shape.lineTo(s0, wallTopAt(config, roof, wall, s0));
+  shape.closePath();
+
+  // Holes: clamp to the wall and skip any that would overlap an accepted hole,
+  // so invalid configurations still render (validation explains the issue).
+  const accepted: [number, number, number, number][] = [];
+  for (const o of config.openings.filter((x) => x.wall === wall)) {
+    const sill = sillOf(ctx, o);
+    const a = Math.max(s0 + 0.02, o.x - o.width / 2);
+    const b = Math.min(s1 - 0.02, o.x + o.width / 2);
+    const top = Math.min(sill + o.height, minWallTop(config, roof, wall, a, b) - 0.02);
+    if (b - a < 0.05 || top - sill < 0.05) continue;
+    const clash = accepted.some(([a2, b2, y0, y1]) => a < b2 && a2 < b && sill < y1 && y0 < top);
+    if (clash) continue;
+    accepted.push([a, b, sill, top]);
+    const hole = new Shape();
+    hole.moveTo(a, sill);
+    hole.lineTo(a, top);
+    hole.lineTo(b, top);
+    hole.lineTo(b, sill);
+    hole.closePath();
+    shape.holes.push(hole);
+  }
+
+  const cladding =
+    catalog.claddings.find((c) => c.id === config.wallCladding) ??
+    catalog.claddings.find((c) => c.surface === 'wall')!;
+  const outerGeo = new ShapeGeometry(shape);
+  const outer = new Mesh(outerGeo, ctx.mats.claddingSheet(ctx.wallColor, cladding));
+  outer.name = `wall:${wall}`;
+  outer.castShadow = true;
+  outer.receiveShadow = true;
+
+  const inner = new Mesh(flipped(outerGeo), ctx.mats.interior(false));
+  inner.position.z = -MODEL.wallInset;
+  inner.name = `wall-inner:${wall}`;
+  inner.receiveShadow = true;
+
+  const g = new Group();
+  g.name = `wall-group:${wall}`;
+  g.add(outer, inner);
+  const f = wallFrame(config, wall);
+  g.position.set(...f.position);
+  g.rotation.y = f.rotationY;
+  g.userData.wall = wall;
+  return g;
+}
+
+/* ------------------------------------------------------------------ */
+/* Roof                                                                */
+/* ------------------------------------------------------------------ */
+
+interface Slope {
+  /** Unit vector (x, z) pointing downhill. */
+  d: [number, number];
+  /** Unit vector (x, z) across the slope. */
+  a: [number, number];
+  /** Range of downhill coordinate covered by the sheet (including overhang). */
+  pd: [number, number];
+  /** Range of the downhill coordinate inside the walls. */
+  pdInner: [number, number];
+  /** Range across (including overhang). */
+  pa: [number, number];
+  paInner: [number, number];
+  /** Height of the roof line at downhill coordinate pd. */
+  y: (pd: number) => number;
+}
+
+function slopes(config: GarageConfig, catalog: Catalog): Slope[] {
+  const { width: W, length: L, height: h } = config;
+  const rise = roofRise(config, catalog.roof);
+  const eo = MODEL.eaveOverhang;
+  const go = MODEL.gableOverhang;
+  if (config.roof.type === 'gable') {
+    const run = W / 2;
+    const y = (pd: number) => h + rise * (1 - pd / run);
+    const common = {
+      pd: [0, run + eo] as [number, number],
+      pdInner: [0, run] as [number, number],
+      pa: [-(L / 2 + go), L / 2 + go] as [number, number],
+      paInner: [-L / 2, L / 2] as [number, number],
+      y,
+    };
+    return [
+      { d: [-1, 0], a: [0, 1], ...common },
+      { d: [1, 0], a: [0, -1], ...common },
+    ];
+  }
+  const dirs: Record<GarageConfig['roof']['slope'], [number, number]> = {
+    back: [0, -1],
+    front: [0, 1],
+    left: [-1, 0],
+    right: [1, 0],
+  };
+  const d = dirs[config.roof.slope];
+  const along = d[0] === 0 ? L : W;
+  const across = d[0] === 0 ? W : L;
+  const a: [number, number] = [-d[1], d[0]];
+  return [
+    {
+      d,
+      a,
+      pd: [-(along / 2 + eo), along / 2 + eo],
+      pdInner: [-along / 2, along / 2],
+      pa: [-(across / 2 + go), across / 2 + go],
+      paInner: [-across / 2, across / 2],
+      y: (pd: number) => h + rise * (1 - (pd + along / 2) / along),
+    },
+  ];
+}
+
+function slopePoint(s: Slope, pd: number, pa: number, lift = 0): V3 {
+  return [s.d[0] * pd + s.a[0] * pa, s.y(pd) + lift, s.d[1] * pd + s.a[1] * pa];
+}
+
+function buildRoof(ctx: Ctx): Group {
+  const { config, catalog, mats } = ctx;
+  const g = new Group();
+  g.name = 'roof';
+  const cladding =
+    catalog.claddings.find((c) => c.id === config.roofCladding) ??
+    catalog.claddings.find((c) => c.surface === 'roof')!;
+  const sheet = mats.claddingSheet(ctx.roofColor, cladding);
+  const under = mats.interior(ctx.addons.has('felt'));
+  const trim = mats.trim(ctx.trimColor);
+  const t = MODEL.roofThickness;
+  const pitch = (roofPitchDeg(config, catalog.roof) * Math.PI) / 180;
+
+  for (const s of slopes(config, catalog)) {
+    const [d0, d1] = s.pd;
+    const [a0, a1] = s.pa;
+    const slopeLen = (pd: number) => (s.pd[1] - pd) / Math.cos(pitch);
+    const corners: [V3, V3, V3, V3] = [
+      slopePoint(s, d0, a0, t),
+      slopePoint(s, d0, a1, t),
+      slopePoint(s, d1, a1, t),
+      slopePoint(s, d1, a0, t),
+    ];
+    const uvs: [[number, number], [number, number], [number, number], [number, number]] = [
+      [a0, slopeLen(d0)],
+      [a1, slopeLen(d0)],
+      [a1, 0],
+      [a0, 0],
+    ];
+    const top = new Mesh(quad(corners, uvs, [0, 1, 0]), sheet);
+    top.name = 'roof-sheet';
+    top.castShadow = true;
+    top.receiveShadow = true;
+    const bottomCorners = corners.map((p) => [p[0], p[1] - t, p[2]]) as [V3, V3, V3, V3];
+    const bottom = new Mesh(quad(bottomCorners, uvs, [0, -1, 0]), under);
+    bottom.name = 'roof-under';
+    bottom.receiveShadow = true;
+    g.add(top, bottom);
+
+    // Verge trims along both sloped edges.
+    for (const pa of [a0, a1]) {
+      const hi = slopePoint(s, d0, pa, t / 2);
+      const lo = slopePoint(s, d1, pa, t / 2);
+      const m = beam(hi, lo, 0.1, trim, 0.02);
+      m.name = 'verge-trim';
+      g.add(m);
+    }
+
+    // Eave: gutter or drip flashing.
+    const eaveA = slopePoint(s, d1, a0, 0);
+    const eaveB = slopePoint(s, d1, a1, 0);
+    if (ctx.addons.has('gutters')) {
+      g.add(...buildGutter(ctx, s, eaveA, eaveB));
+    } else {
+      const m = beam(eaveA, eaveB, 0.06, trim, 0.02);
+      m.name = 'drip-trim';
+      g.add(m);
+    }
+
+    // Mono roofs: flashing along the high edge.
+    if (config.roof.type === 'mono') {
+      const m = beam(slopePoint(s, d0, a0, t / 2), slopePoint(s, d0, a1, t / 2), 0.1, trim, 0.025);
+      m.name = 'top-trim';
+      g.add(m);
+    }
+
+    if (ctx.addons.has('skylights')) {
+      g.add(...buildSkylights(ctx, s, slopeLen));
+    }
+  }
+
+  if (config.roof.type === 'gable') {
+    // Ridge cap: two narrow flashings bent over the ridge.
+    const L = config.length / 2 + MODEL.gableOverhang + 0.01;
+    const yr = config.height + roofRise(config, catalog.roof) + t + 0.006;
+    for (const side of [-1, 1]) {
+      const w = 0.13;
+      const dx = Math.cos(pitch) * w;
+      const dy = Math.sin(pitch) * w;
+      const geo = quad(
+        [
+          [0, yr, -L],
+          [0, yr, L],
+          [side * dx, yr - dy, L],
+          [side * dx, yr - dy, -L],
+        ],
+        [
+          [0, 0],
+          [2 * L, 0],
+          [2 * L, w],
+          [0, w],
+        ],
+        [0, 1, 0],
+      );
+      const cap = new Mesh(geo, trim);
+      cap.name = 'ridge-cap';
+      cap.castShadow = true;
+      g.add(cap);
+    }
+  }
+  return g;
+}
+
+function buildGutter(ctx: Ctx, s: Slope, a: V3, b: V3): Object3D[] {
+  const trim = ctx.mats.trim(ctx.trimColor);
+  const r = MODEL.gutterRadius;
+  const out: Object3D[] = [];
+  const dir = new Vector3(b[0] - a[0], 0, b[2] - a[2]);
+  const len = dir.length();
+  // Half-pipe gutter hanging just outside the eave line, axis along the eave.
+  const geo = new CylinderGeometry(r, r, len, 16, 1, true, Math.PI / 2, Math.PI);
+  geo.rotateZ(-Math.PI / 2).rotateX(-Math.PI / 2);
+  const gutter = new Mesh(geo, ctx.mats.trimDouble(ctx.trimColor));
+  gutter.name = 'gutter';
+  const mid = new Vector3((a[0] + b[0]) / 2, a[1] - r * 0.6, (a[2] + b[2]) / 2);
+  mid.x += s.d[0] * r * 0.8;
+  mid.z += s.d[1] * r * 0.8;
+  gutter.position.copy(mid);
+  gutter.rotation.y = Math.atan2(-dir.z, dir.x);
+  gutter.castShadow = true;
+  out.push(gutter);
+
+  // Downpipes at both ends, just outside the wall corners.
+  const inset = MODEL.gableOverhang + 0.12;
+  for (const end of [0, 1]) {
+    const p = new Vector3().lerpVectors(new Vector3(...a), new Vector3(...b), end);
+    const along = dir
+      .clone()
+      .normalize()
+      .multiplyScalar(end === 0 ? inset : -inset);
+    p.add(along);
+    const outward = new Vector3(s.d[0], 0, s.d[1]);
+    const top = p.clone().add(outward.clone().multiplyScalar(r * 0.8));
+    top.y = mid.y - r * 0.5;
+    const wallX = outward.clone().multiplyScalar(-(MODEL.eaveOverhang - 0.07));
+    const bendTop = top
+      .clone()
+      .add(new Vector3(0, -0.18, 0))
+      .add(wallX);
+    const bottom = new Vector3(bendTop.x, 0.18, bendTop.z);
+    const shoe = bottom.clone().add(outward.clone().multiplyScalar(0.14)).setY(0.06);
+    const rr = MODEL.downpipeRadius;
+    out.push(
+      pipe(top, bendTop, rr, trim),
+      pipe(bendTop, bottom, rr, trim),
+      pipe(bottom, shoe, rr, trim),
+    );
+  }
+  return out;
+}
+
+function pipe(a: Vector3, b: Vector3, r: number, mat: Material): Mesh {
+  const len = a.distanceTo(b);
+  const geo = new CylinderGeometry(r, r, len + r * 0.8, 12, 1, false);
+  const m = new Mesh(geo, mat);
+  m.position.addVectors(a, b).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3().subVectors(b, a).normalize());
+  m.castShadow = true;
+  m.name = 'downpipe';
+  return m;
+}
+
+function buildSkylights(ctx: Ctx, s: Slope, slopeLen: (pd: number) => number): Mesh[] {
+  const out: Mesh[] = [];
+  const across = s.paInner[1] - s.paInner[0];
+  const count = Math.max(1, Math.round(across / 2.2));
+  const w = 0.9;
+  const [d0, d1] = s.pdInner;
+  const pdA = d0 + (d1 - d0) * 0.12;
+  const pdB = d1 - (d1 - d0) * 0.12;
+  for (let i = 0; i < count; i++) {
+    const c = s.paInner[0] + (across * (i + 0.5)) / count;
+    const lift = MODEL.roofThickness + 0.004;
+    const geo = quad(
+      [
+        slopePoint(s, pdA, c - w / 2, lift),
+        slopePoint(s, pdA, c + w / 2, lift),
+        slopePoint(s, pdB, c + w / 2, lift),
+        slopePoint(s, pdB, c - w / 2, lift),
+      ],
+      [
+        [c - w / 2, slopeLen(pdA)],
+        [c + w / 2, slopeLen(pdA)],
+        [c + w / 2, slopeLen(pdB)],
+        [c - w / 2, slopeLen(pdB)],
+      ],
+      [0, 1, 0],
+    );
+    const m = new Mesh(geo, ctx.mats.polycarbonate());
+    m.name = 'skylight';
+    out.push(m);
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Trims                                                               */
+/* ------------------------------------------------------------------ */
+
+function buildCornerTrims(ctx: Ctx): Group {
+  const { config, catalog } = ctx;
+  const g = new Group();
+  g.name = 'corner-trims';
+  const trim = ctx.mats.trim(ctx.trimColor);
+  const w = MODEL.cornerTrim;
+  const th = MODEL.trimThickness;
+  const hw = config.width / 2;
+  const hl = config.length / 2;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const x = sx * hw;
+      const z = sz * hl;
+      const top = Math.min(
+        wallTopAt(config, catalog.roof, sz > 0 ? 'front' : 'back', sz > 0 ? x : -x),
+        wallTopAt(config, catalog.roof, sx > 0 ? 'right' : 'left', sx > 0 ? -z : z),
+      );
+      // Two flanges of an L-profile, slightly proud of the cladding.
+      g.add(
+        box(
+          [w, top, th],
+          [x - (sx * w) / 2 + sx * th, top / 2, z + (sz * th) / 2],
+          trim,
+          'corner-trim',
+        ),
+        box(
+          [th, top, w],
+          [x + (sx * th) / 2, top / 2, z - (sz * w) / 2 + sz * th],
+          trim,
+          'corner-trim',
+        ),
+      );
+    }
+  }
+  return g;
+}
+
+/* ------------------------------------------------------------------ */
+/* Openings                                                            */
+/* ------------------------------------------------------------------ */
+
+/** Sheet panel of size w × h with its top-left corner at (x0, y0) in local coords. */
+function panel(w: number, h: number, front: Material, back: Material, x0 = 0, y0 = 0): Group {
+  const shape = new Shape();
+  shape.moveTo(x0, y0);
+  shape.lineTo(x0 + w, y0);
+  shape.lineTo(x0 + w, y0 + h);
+  shape.lineTo(x0, y0 + h);
+  shape.closePath();
+  const geo = new ShapeGeometry(shape);
+  const g = new Group();
+  const f = new Mesh(geo, front);
+  f.position.z = 0.012;
+  f.castShadow = true;
+  f.receiveShadow = true;
+  const b = new Mesh(flipped(geo), back);
+  b.position.z = -0.012;
+  g.add(f, b);
+  return g;
+}
+
+/** Rectangular frame of square tubes around a w × h area starting at (x0, y0). */
+function tubeFrame(w: number, h: number, mat: Material, x0 = 0, y0 = 0, s = 0.04, z = 0): Group {
+  const g = new Group();
+  g.add(
+    box([w, s, s], [x0 + w / 2, y0 + s / 2, z], mat),
+    box([w, s, s], [x0 + w / 2, y0 + h - s / 2, z], mat),
+    box([s, h - 2 * s, s], [x0 + s / 2, y0 + h / 2, z], mat),
+    box([s, h - 2 * s, s], [x0 + w - s / 2, y0 + h / 2, z], mat),
+  );
+  return g;
+}
+
+function handle(ctx: Ctx, x: number, y: number, vertical = false): Group {
+  const g = new Group();
+  const d = ctx.mats.dark();
+  g.add(box(vertical ? [0.03, 0.16, 0.03] : [0.16, 0.03, 0.03], [x, y, 0.05], d, 'handle'));
+  g.add(box([0.05, 0.1, 0.012], [x, y, 0.02], d, 'handle-plate'));
+  return g;
+}
+
+function gateSheet(ctx: Ctx): Material {
+  const cladding =
+    ctx.catalog.claddings.find((c) => c.id === ctx.config.wallCladding) ??
+    ctx.catalog.claddings.find((c) => c.surface === 'wall')!;
+  return ctx.mats.claddingSheet(ctx.wallColor, cladding);
+}
+
+function buildOpening(ctx: Ctx, o: Opening): Group {
+  const { config, mats } = ctx;
+  const model = ctx.catalog.openings.find((m) => m.id === o.model);
+  const sill = model?.sill ?? 0;
+  const g = new Group();
+  g.name = `opening:${o.id}`;
+  g.userData = { openingId: o.id, wall: o.wall, type: o.type };
+  const f = wallFrame(config, o.wall);
+  g.position.set(...f.position);
+  g.rotation.y = f.rotationY;
+
+  const inner = new Group();
+  inner.position.set(o.x, sill, 0);
+  g.add(inner);
+  const { width: w, height: h } = o;
+  const trim = mats.trim(ctx.trimColor);
+  const fw = MODEL.frameWidth;
+  const fd = MODEL.frameDepth;
+  const back = mats.interior(false);
+
+  // Frame (flashing) around the opening, proud of the wall.
+  inner.add(
+    box(
+      [fw, h + fw, fd],
+      [-w / 2 - fw / 2, (h + fw) / 2 - (o.type === 'window' ? fw / 2 : 0), fd / 2],
+      trim,
+      'frame',
+    ),
+    box(
+      [fw, h + fw, fd],
+      [w / 2 + fw / 2, (h + fw) / 2 - (o.type === 'window' ? fw / 2 : 0), fd / 2],
+      trim,
+      'frame',
+    ),
+    box([w + 2 * fw, fw, fd], [0, h + fw / 2, fd / 2], trim, 'frame'),
+  );
+  if (o.type === 'window') {
+    inner.add(box([w + 2 * fw + 0.04, fw, fd + 0.04], [0, -fw / 2, fd / 2 + 0.02], trim, 'sill'));
+  }
+
+  // Dark reveal inside the hole so open gates show depth even with frame hidden.
+  const z = -MODEL.leafInset;
+
+  if (o.type === 'gate') {
+    const kind = model?.gateKind ?? 'upAndOver';
+    const sheet =
+      kind === 'sectional' ? mats.sheet(ctx.wallColor, 'softline', 'horizontal') : gateSheet(ctx);
+    if (kind === 'upAndOver') {
+      const pivot = new Group();
+      pivot.position.set(0, h, z);
+      const leaf = new Group();
+      leaf.add(panel(w - 0.01, h - 0.01, sheet, back, -w / 2 + 0.005, -h + 0.005));
+      leaf.add(tubeFrame(w - 0.01, h - 0.01, trim, -w / 2 + 0.005, -h + 0.005, 0.04, -0.03));
+      leaf.add(handle(ctx, 0, -h + 1.0));
+      pivot.add(leaf);
+      inner.add(pivot);
+      ctx.animators.push((t) => {
+        const e = ease(t);
+        pivot.rotation.x = (-Math.PI / 2) * 0.97 * e;
+        pivot.position.z = z - h * 0.55 * e;
+        pivot.position.y = h + 0.02 * e;
+      });
+    } else if (kind === 'doubleWing') {
+      const lw = w / 2 - 0.008;
+      for (const side of [-1, 1]) {
+        const pivot = new Group();
+        pivot.position.set(side * (w / 2), 0, z);
+        const leaf = new Group();
+        const x0 = side < 0 ? 0.004 : -lw - 0.004;
+        leaf.add(panel(lw, h - 0.01, sheet, back, x0, 0.005));
+        leaf.add(tubeFrame(lw, h - 0.01, trim, x0, 0.005, 0.04, -0.03));
+        if (side < 0) leaf.add(handle(ctx, lw - 0.08, 1.05, true));
+        pivot.add(leaf);
+        inner.add(pivot);
+        ctx.animators.push((t) => {
+          pivot.rotation.y = -side * 1.75 * ease(t);
+        });
+      }
+    } else {
+      // Sectional: vertical curtain that rolls into a horizontal track under the roof.
+      const sections = Math.max(3, Math.round(h / 0.5));
+      const vertical = new Group();
+      vertical.position.set(0, h, z);
+      const curtain = new Group();
+      curtain.add(panel(w - 0.01, h - 0.01, sheet, back, -w / 2 + 0.005, -h + 0.005));
+      for (let i = 1; i < sections; i++) {
+        curtain.add(
+          box(
+            [w - 0.01, 0.012, 0.03],
+            [0, -h + (h * i) / sections, 0.004],
+            mats.dark(),
+            'section-joint',
+          ),
+        );
+      }
+      vertical.add(curtain);
+      const horizontal = new Group();
+      horizontal.position.set(0, h + 0.04, z - 0.04);
+      const ceiling = panel(w - 0.01, h - 0.01, sheet, back, -w / 2 + 0.005, -h + 0.005);
+      ceiling.rotation.x = Math.PI / 2;
+      ceiling.position.y = 0;
+      horizontal.add(ceiling);
+      horizontal.visible = false;
+      inner.add(vertical, horizontal);
+      ctx.animators.push((t) => {
+        const e = ease(t);
+        vertical.scale.y = Math.max(0.001, 1 - e);
+        vertical.visible = e < 0.999;
+        horizontal.visible = e > 0.001;
+        horizontal.scale.set(1, 1, Math.max(0.001, e));
+        // Rails along the walls of the opening (visible when opened).
+      });
+      for (const side of [-1, 1]) {
+        inner.add(
+          box([0.04, 0.04, h], [side * (w / 2 - 0.02), h + 0.06, z - h / 2], mats.steel(), 'track'),
+        );
+      }
+    }
+  } else if (o.type === 'door') {
+    const pivot = new Group();
+    pivot.position.set(-w / 2, 0, z);
+    const leaf = new Group();
+    leaf.add(panel(w - 0.01, h - 0.01, gateSheet(ctx), back, 0.005, 0.005));
+    leaf.add(tubeFrame(w - 0.01, h - 0.01, trim, 0.005, 0.005, 0.035, -0.03));
+    leaf.add(handle(ctx, w - 0.1, 1.0));
+    pivot.add(leaf);
+    inner.add(pivot);
+    ctx.animators.push((t) => {
+      pivot.rotation.y = -1.45 * ease(t);
+    });
+  } else {
+    // Window: frame, glass, and a horizontal transom.
+    const frame = tubeFrame(w, h, mats.trim(ctx.trimColor), -w / 2, 0, 0.045, z + 0.01);
+    inner.add(frame);
+    const glass = panel(w - 0.09, h - 0.09, mats.glass(), mats.glass(), -w / 2 + 0.045, 0.045);
+    glass.position.z = z + 0.01;
+    for (const c of glass.children) (c as Mesh).castShadow = false;
+    inner.add(glass);
+  }
+
+  return g;
+}
+
+function ease(t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+/* ------------------------------------------------------------------ */
+/* Steel frame (inside)                                               */
+/* ------------------------------------------------------------------ */
+
+function buildFrame(ctx: Ctx): Object3D {
+  const { config, catalog } = ctx;
+  const reinforced = ctx.addons.has('reinforced');
+  const p = reinforced ? 0.04 : 0.03;
+  const spacing = reinforced ? 0.8 : 1.1;
+  const inset = MODEL.wallInset + p / 2 + 0.002;
+  const matrices: Matrix4[] = [];
+  const roof = catalog.roof;
+
+  for (const wall of WALLS) {
+    const len = wallLength(config, wall);
+    const f = wallFrame(config, wall);
+    const rot = new Matrix4().makeRotationY(f.rotationY);
+    const toWorld = (s: number, y: number): Vector3 =>
+      new Vector3(s, y, -inset).applyMatrix4(rot).add(new Vector3(...f.position));
+    const openings = config.openings
+      .filter((o) => o.wall === wall)
+      .map((o) => ({
+        a: o.x - o.width / 2 - p,
+        b: o.x + o.width / 2 + p,
+        sill: sillOf(ctx, o),
+        o,
+      }));
+    const count = Math.max(1, Math.round(len / spacing));
+    const posts: number[] = [];
+    for (let i = 0; i <= count; i++) posts.push(-len / 2 + p / 2 + ((len - p) * i) / count);
+    for (const o of openings) posts.push(o.a + p / 2, o.b - p / 2);
+    for (const s of posts) {
+      const blocked = openings.find((o) => s > o.a + p && s < o.b - p);
+      const top = wallTopAt(config, roof, wall, s) - 0.03;
+      if (!blocked) {
+        matrices.push(beamMatrix(toWorld(s, 0), toWorld(s, top), p));
+      } else if (blocked.sill > 0.1) {
+        matrices.push(beamMatrix(toWorld(s, 0), toWorld(s, blocked.sill), p));
+        const head = blocked.sill + blocked.o.height;
+        if (top - head > 0.1) matrices.push(beamMatrix(toWorld(s, head), toWorld(s, top), p));
+      } else {
+        const head = blocked.o.height;
+        if (top - head > 0.1) matrices.push(beamMatrix(toWorld(s, head + p), toWorld(s, top), p));
+      }
+    }
+    // Bottom rail (interrupted by gates and doors), top rail following the roof line.
+    const cuts = openings.filter((o) => o.sill < 0.1).sort((x, y) => x.a - y.a);
+    let start = -len / 2;
+    for (const c of cuts) {
+      if (c.a - start > 0.1)
+        matrices.push(beamMatrix(toWorld(start, p / 2), toWorld(c.a, p / 2), p));
+      start = c.b;
+    }
+    if (len / 2 - start > 0.1)
+      matrices.push(beamMatrix(toWorld(start, p / 2), toWorld(len / 2, p / 2), p));
+    const apex = config.roof.type === 'gable' && (wall === 'front' || wall === 'back');
+    const tops = apex ? [-len / 2, 0, len / 2] : [-len / 2, len / 2];
+    for (let i = 0; i < tops.length - 1; i++) {
+      const s0 = tops[i]!;
+      const s1 = tops[i + 1]!;
+      matrices.push(
+        beamMatrix(
+          toWorld(s0, wallTopAt(config, roof, wall, s0) - p / 2 - 0.02),
+          toWorld(s1, wallTopAt(config, roof, wall, s1) - p / 2 - 0.02),
+          p,
+        ),
+      );
+    }
+    // Lintels over openings.
+    for (const o of openings) {
+      const y = o.sill + o.o.height + p / 2;
+      matrices.push(beamMatrix(toWorld(o.a, y), toWorld(o.b, y), p));
+      if (o.sill > 0.1)
+        matrices.push(beamMatrix(toWorld(o.a, o.sill - p / 2), toWorld(o.b, o.sill - p / 2), p));
+    }
+  }
+
+  // Rafters and purlins under each roof slope.
+  for (const s of slopes(config, catalog)) {
+    const across = s.paInner[1] - s.paInner[0];
+    const n = Math.max(1, Math.round(across / spacing));
+    const lift = -p / 2 - 0.004;
+    for (let i = 0; i <= n; i++) {
+      const pa = s.paInner[0] + p / 2 + ((across - p) * i) / n;
+      matrices.push(
+        beamMatrix(
+          new Vector3(...slopePoint(s, s.pdInner[0], pa, lift)),
+          new Vector3(...slopePoint(s, s.pdInner[1], pa, lift)),
+          p,
+        ),
+      );
+    }
+    const purlins = 3;
+    for (let j = 0; j <= purlins; j++) {
+      const pd = s.pdInner[0] + ((s.pdInner[1] - s.pdInner[0]) * j) / purlins;
+      matrices.push(
+        beamMatrix(
+          new Vector3(...slopePoint(s, pd, s.paInner[0], lift - p)),
+          new Vector3(...slopePoint(s, pd, s.paInner[1], lift - p)),
+          p,
+        ),
+      );
+    }
+  }
+
+  const mesh = new InstancedMesh(sharedUnitBox(), ctx.mats.steel(), matrices.length);
+  matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
+  mesh.name = 'steel-frame';
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function buildExtras(ctx: Ctx): Object3D[] {
+  const out: Object3D[] = [];
+  const { config } = ctx;
+  if (ctx.addons.has('anchoring')) {
+    const steel = ctx.mats.steel();
+    const hw = config.width / 2;
+    const hl = config.length / 2;
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const x = sx * (hw + 0.025);
+        const z = sz * (hl + 0.025);
+        out.push(box([0.05, 0.12, 0.05], [x, 0.06, z], steel, 'anchor'));
+        out.push(box([0.12, 0.01, 0.12], [x, 0.005, z], steel, 'anchor-plate'));
+      }
+    }
+  }
+  if (ctx.addons.has('gateMotor')) {
+    const gate = config.openings.find((o) => {
+      const k = ctx.catalog.openings.find((m) => m.id === o.model)?.gateKind;
+      return o.type === 'gate' && (k === 'upAndOver' || k === 'sectional');
+    });
+    if (gate) {
+      const f = wallFrame(config, gate.wall);
+      const grp = new Group();
+      grp.position.set(...f.position);
+      grp.rotation.y = f.rotationY;
+      const depth = Math.min(
+        2.8,
+        wallLength(config, gate.wall === 'front' || gate.wall === 'back' ? 'left' : 'front') - 0.6,
+      );
+      const y = gate.height + 0.12;
+      grp.add(
+        box([0.06, 0.04, depth], [gate.x, y, -depth / 2 - 0.05], ctx.mats.steel(), 'motor-rail'),
+      );
+      grp.add(box([0.26, 0.12, 0.34], [gate.x, y - 0.04, -depth - 0.15], ctx.mats.dark(), 'motor'));
+      out.push(grp);
+    }
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Entry point                                                         */
+/* ------------------------------------------------------------------ */
+
+export function buildGarage(
+  config: GarageConfig,
+  catalog: Catalog,
+  options: BuildOptions = {},
+): GarageModel {
+  const mats = options.materials ?? new MaterialLibrary();
+  const ctx: Ctx = {
+    config,
+    catalog,
+    mats,
+    wallColor: findColor(catalog, config.wallColor),
+    roofColor: findColor(catalog, config.roofColor),
+    trimColor: findColor(catalog, config.trimColor),
+    addons: addonKinds(config, catalog),
+    animators: [],
+  };
+
+  const root = new Group();
+  root.name = 'garage';
+  const walls = new Group();
+  walls.name = 'walls';
+  for (const w of WALLS) walls.add(buildWall(ctx, w));
+  root.add(walls);
+  root.add(buildRoof(ctx));
+  root.add(buildCornerTrims(ctx));
+
+  const openingGroups = new Map<string, Group>();
+  const openings = new Group();
+  openings.name = 'openings';
+  for (const o of config.openings) {
+    const g = buildOpening(ctx, o);
+    openingGroups.set(o.id, g);
+    openings.add(g);
+  }
+  root.add(openings);
+  if (options.frame !== false) root.add(buildFrame(ctx));
+  for (const e of buildExtras(ctx)) root.add(e);
+
+  const setOpen = (t: number) => {
+    for (const a of ctx.animators) a(t);
+  };
+  setOpen(options.open ?? 0);
+
+  return {
+    root,
+    openings: openingGroups,
+    setOpen,
+    dispose() {
+      const shared = sharedUnitBox();
+      const seen = new Set<BufferGeometry>();
+      root.traverse((obj) => {
+        const g = (obj as Mesh).geometry as BufferGeometry | undefined;
+        if (g && g !== shared && !seen.has(g)) {
+          seen.add(g);
+          g.dispose();
+        }
+      });
+    },
+  };
+}

@@ -1,0 +1,25 @@
+{
+  "name": "@garage/garage-model",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@garage/shared": "workspace:*"
+  },
+  "peerDependencies": {
+    "three": "0.172.0"
+  },
+  "devDependencies": {
+    "three": "0.172.0",
+    "@types/three": "0.172.0"
+  }
+}
