@@ -7,6 +7,7 @@ import type { Env } from './env';
 import type { Mailer, SmsSender } from './lib/notify';
 import { panelRoutes } from './routes/panel';
 import { publicRoutes } from './routes/public';
+import { webRoutes } from './routes/web';
 
 export interface AppDeps {
   env: Env;
@@ -48,5 +49,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   await publicRoutes(app, deps);
   await panelRoutes(app, deps);
+  await webRoutes(app, deps);
   return app;
 }
