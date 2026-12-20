@@ -29,6 +29,8 @@ async function boot() {
     const config = await initialConfig(tenant);
     useStore.getState().init(tenant, config, lang);
     document.documentElement.lang = lang;
+    // Link from the QR code on desktop: open the AR view right away.
+    if (initialParam('ar') === '1') useStore.getState().setAr(true);
     startUrlSync();
     if (import.meta.env.DEV || initialParam('debug') === '1') {
       const { controlsRef, rendererRef } = await import('./scene/controls');
