@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import type { Db } from './db/client';
 import type { Env } from './env';
 import type { Mailer, SmsSender } from './lib/notify';
+import { adminRoutes } from './routes/admin';
 import { panelRoutes } from './routes/panel';
 import { publicRoutes } from './routes/public';
 import { webRoutes } from './routes/web';
@@ -49,6 +50,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   await publicRoutes(app, deps);
   await panelRoutes(app, deps);
+  await adminRoutes(app, deps);
   await webRoutes(app, deps);
   return app;
 }

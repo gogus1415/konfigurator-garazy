@@ -4,6 +4,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
+    public issues: string[] = [],
   ) {
     super(code);
   }
@@ -35,10 +36,10 @@ export async function api<T>(
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   });
   if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    const body = (await res.json().catch(() => ({}))) as { error?: string; issues?: string[] };
     if (res.status === 401 && !path.startsWith('/auth/'))
       window.dispatchEvent(new Event('panel:logout'));
-    throw new ApiError(res.status, body.error ?? 'error');
+    throw new ApiError(res.status, body.error ?? 'error', body.issues ?? []);
   }
   return (await res.json()) as T;
 }
