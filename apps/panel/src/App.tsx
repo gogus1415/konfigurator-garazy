@@ -1,0 +1,58 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api, setAdminTenant, type Me } from './lib/api';
+import { useRoute } from './lib/router';
+import { Login } from './views/Login';
+import { Reset } from './views/Reset';
+import { InquiryList } from './views/InquiryList';
+import { InquiryDetail } from './views/InquiryDetail';
+import { TopBar } from './components/TopBar';
+
+export function App() {
+  const route = useRoute();
+  const [me, setMe] = useState<Me | null | undefined>(undefined);
+  const [tenant, setTenant] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const m = await api<Me>('/auth/me');
+      if (m.user.role === 'admin') {
+        const slug = localStorage.getItem('panel-admin-tenant') ?? m.tenants[0]?.slug ?? null;
+        setAdminTenant(slug);
+        setTenant(slug);
+      }
+      setMe(m);
+    } catch {
+      setMe(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const out = () => setMe(null);
+    window.addEventListener('panel:logout', out);
+    return () => window.removeEventListener('panel:logout', out);
+  }, [refresh]);
+
+  if (route.path[0] === 'reset' && route.path[1]) return <Reset token={route.path[1]} />;
+  if (me === undefined) return <div className="boot" aria-busy="true" />;
+  if (me === null) return <Login onLoggedIn={refresh} />;
+
+  const chooseTenant = (slug: string) => {
+    localStorage.setItem('panel-admin-tenant', slug);
+    setAdminTenant(slug);
+    setTenant(slug);
+  };
+
+  return (
+    <div className="app">
+      <TopBar me={me} tenant={tenant} onTenant={chooseTenant} onLogout={() => setMe(null)} />
+      <main className="main" key={tenant ?? ''}>
+        {route.path[0] === 'inquiries' && route.path[1] ? (
+          <InquiryDetail id={route.path[1]} />
+        ) : (
+          <InquiryList query={route.query} />
+        )}
+      </main>
+    </div>
+  );
+}

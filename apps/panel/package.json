@@ -1,0 +1,29 @@
+{
+  "name": "@garage/panel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans": "5.3.1",
+    "@garage/garage-model": "workspace:*",
+    "@garage/shared": "workspace:*",
+    "lucide-react": "1.94.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "three": "0.172.0"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.33",
+    "@types/react-dom": "18.3.7",
+    "@types/three": "0.172.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.4"
+  }
+}

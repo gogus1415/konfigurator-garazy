@@ -110,7 +110,7 @@ export function price(
     add({
       key: `opening:${o.id}`,
       category: 'openings',
-      label: `${model?.name.pl ?? o.model} ${o.width.toFixed(2)} × ${o.height.toFixed(2)} m`,
+      label: `${model?.name.pl ?? o.model} ${o.width.toFixed(2).replace('.', ',')} × ${o.height.toFixed(2).replace('.', ',')} m`,
       quantity: 1,
       unit: 'szt.',
       unitPrice: r2((priceList.openings[o.model] ?? 0) + extra),

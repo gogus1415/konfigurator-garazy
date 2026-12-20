@@ -1,0 +1,185 @@
+import { sql } from 'drizzle-orm';
+import {
+  bigserial,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import type {
+  Catalog,
+  Contact,
+  GarageConfig,
+  InquiryStatus,
+  Lang,
+  PriceList,
+  Theme,
+} from '@garage/shared';
+
+const created = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
+
+export const tenants = pgTable('tenants', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  theme: jsonb('theme').$type<Theme>().notNull(),
+  defaults: jsonb('defaults').$type<GarageConfig>().notNull(),
+  /** Origins allowed to embed the configurator (CSP frame-ancestors). */
+  allowedOrigins: text('allowed_origins')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  /** Addresses notified about new inquiries. */
+  notifyEmails: text('notify_emails')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  /** Inquiry number prefix, e.g. "ST" → ST-2026-0001. */
+  inquiryPrefix: text('inquiry_prefix').notNull().default('Z'),
+  retentionMonths: integer('retention_months').notNull().default(24),
+  active: boolean('active').notNull().default(true),
+  createdAt: created(),
+});
+
+export const catalogs = pgTable('catalogs', {
+  tenantId: uuid('tenant_id')
+    .primaryKey()
+    .references(() => tenants.id, { onDelete: 'cascade' }),
+  data: jsonb('data').$type<Catalog>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const priceLists = pgTable('price_lists', {
+  tenantId: uuid('tenant_id')
+    .primaryKey()
+    .references(() => tenants.id, { onDelete: 'cascade' }),
+  data: jsonb('data').$type<PriceList>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const users = pgTable(
+  'users',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** null = platform admin. */
+    tenantId: uuid('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    name: text('name').notNull().default(''),
+    passwordHash: text('password_hash').notNull(),
+    role: text('role').$type<'producer' | 'admin'>().notNull().default('producer'),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex('users_email_idx').on(sql`lower(${t.email})`)],
+);
+
+export const sessions = pgTable('sessions', {
+  /** sha256 of the cookie token. */
+  id: text('id').primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: created(),
+});
+
+export const passwordResets = pgTable('password_resets', {
+  id: text('id').primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+});
+
+export const shortConfigs = pgTable('short_configs', {
+  code: text('code').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id, { onDelete: 'cascade' }),
+  config: jsonb('config').$type<GarageConfig>().notNull(),
+  createdAt: created(),
+});
+
+export interface PriceAdjustment {
+  /** Manual correction added to the total (may be negative). */
+  correction: number;
+  /** Discount in percent, applied after the correction. */
+  discountPct: number;
+  /** Overrides the estimated distance. */
+  distanceKm: number | null;
+}
+
+export const inquiries = pgTable(
+  'inquiries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    number: text('number').notNull(),
+    seq: integer('seq').notNull(),
+    status: text('status').$type<InquiryStatus>().notNull().default('new'),
+    lang: text('lang').$type<Lang>().notNull(),
+    contact: jsonb('contact').$type<Contact>().notNull(),
+    /** Denormalised for search and filters. */
+    name: text('name').notNull(),
+    email: text('email').notNull(),
+    phone: text('phone').notNull(),
+    postalCode: text('postal_code').notNull(),
+    config: jsonb('config').$type<GarageConfig>().notNull(),
+    configCode: text('config_code').notNull(),
+    width: integer('width_cm').notNull(),
+    length: integer('length_cm').notNull(),
+    adjustment: jsonb('adjustment').$type<PriceAdjustment>(),
+    createdAt: created(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('inquiries_tenant_seq_idx').on(t.tenantId, t.seq),
+    index('inquiries_tenant_created_idx').on(t.tenantId, t.createdAt),
+  ],
+);
+
+export type InquiryEventType = 'created' | 'status' | 'note' | 'price' | 'export';
+
+export const inquiryEvents = pgTable(
+  'inquiry_events',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    inquiryId: uuid('inquiry_id')
+      .notNull()
+      .references(() => inquiries.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    type: text('type').$type<InquiryEventType>().notNull(),
+    data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: created(),
+  },
+  (t) => [index('inquiry_events_inquiry_idx').on(t.inquiryId)],
+);
+
+export type FileKind = 'screenshot' | 'site_photo';
+
+export const files = pgTable(
+  'files',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    inquiryId: uuid('inquiry_id').references(() => inquiries.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<FileKind>().notNull(),
+    /** Path relative to UPLOAD_DIR. */
+    path: text('path').notNull(),
+    mime: text('mime').notNull(),
+    size: integer('size').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    createdAt: created(),
+  },
+  (t) => [index('files_inquiry_idx').on(t.inquiryId)],
+);
