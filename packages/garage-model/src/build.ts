@@ -172,6 +172,36 @@ function buildWall(ctx: Ctx, wall: Wall): Group {
   const g = new Group();
   g.name = `wall-group:${wall}`;
   g.add(outer, inner);
+
+  // Flashing along the top edge of the wall (hides the joint under the roof).
+  const tops: [number, number][] = [[s0, wallTopAt(config, roof, wall, s0)]];
+  if (apex) tops.push([0, wallTopAt(config, roof, wall, 0)]);
+  tops.push([s1, wallTopAt(config, roof, wall, s1)]);
+  const band = 0.075;
+  const z = MODEL.trimThickness;
+  for (let i = 0; i < tops.length - 1; i++) {
+    const [sa, ya] = tops[i]!;
+    const [sb, yb] = tops[i + 1]!;
+    const geo = quad(
+      [
+        [sa, ya - band, z],
+        [sb, yb - band, z],
+        [sb, yb, z],
+        [sa, ya, z],
+      ],
+      [
+        [sa, 0],
+        [sb, 0],
+        [sb, band],
+        [sa, band],
+      ],
+      [0, 0, 1],
+    );
+    const m = new Mesh(geo, ctx.mats.trim(ctx.trimColor));
+    m.name = 'wall-top-trim';
+    m.castShadow = true;
+    g.add(m);
+  }
   const f = wallFrame(config, wall);
   g.position.set(...f.position);
   g.rotation.y = f.rotationY;
@@ -386,7 +416,7 @@ function buildGutter(ctx: Ctx, s: Slope, a: V3, b: V3): Object3D[] {
       .add(new Vector3(0, -0.18, 0))
       .add(wallX);
     const bottom = new Vector3(bendTop.x, 0.18, bendTop.z);
-    const shoe = bottom.clone().add(outward.clone().multiplyScalar(0.14)).setY(0.06);
+    const shoe = bottom.clone().add(outward.clone().multiplyScalar(0.09)).setY(0.08);
     const rr = MODEL.downpipeRadius;
     out.push(
       pipe(top, bendTop, rr, trim),
@@ -553,27 +583,21 @@ function buildOpening(ctx: Ctx, o: Opening): Group {
   const fd = MODEL.frameDepth;
   const back = mats.interior(false);
 
-  // Frame (flashing) around the opening, proud of the wall.
+  // Frame (flashing) around the opening. Jambs reach into the wall so the
+  // reveal between leaf and frame reads as trim, not as a gap.
+  const reveal = MODEL.leafInset + 0.02;
+  const depth = fd + reveal;
+  const zc = (fd - reveal) / 2;
+  const jy = (h + fw) / 2 - (o.type === 'window' ? fw / 2 : 0);
   inner.add(
-    box(
-      [fw, h + fw, fd],
-      [-w / 2 - fw / 2, (h + fw) / 2 - (o.type === 'window' ? fw / 2 : 0), fd / 2],
-      trim,
-      'frame',
-    ),
-    box(
-      [fw, h + fw, fd],
-      [w / 2 + fw / 2, (h + fw) / 2 - (o.type === 'window' ? fw / 2 : 0), fd / 2],
-      trim,
-      'frame',
-    ),
-    box([w + 2 * fw, fw, fd], [0, h + fw / 2, fd / 2], trim, 'frame'),
+    box([fw, h + fw, depth], [-w / 2 - fw / 2 + 0.01, jy, zc], trim, 'frame'),
+    box([fw, h + fw, depth], [w / 2 + fw / 2 - 0.01, jy, zc], trim, 'frame'),
+    box([w + 2 * fw, fw, depth], [0, h + fw / 2 - 0.01, zc], trim, 'frame'),
   );
   if (o.type === 'window') {
     inner.add(box([w + 2 * fw + 0.04, fw, fd + 0.04], [0, -fw / 2, fd / 2 + 0.02], trim, 'sill'));
   }
 
-  // Dark reveal inside the hole so open gates show depth even with frame hidden.
   const z = -MODEL.leafInset;
 
   if (o.type === 'gate') {

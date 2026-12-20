@@ -183,11 +183,11 @@ export function woodMap(baseHex: string, grainHex: string): DataTexture {
           const u = x / w;
           const v = y / h;
           // Stretched noise along u gives long fibres; rings via sine of warped v.
-          const warp = valueNoise(u * 4, v * 6, 7, 4, 6) * 2.2;
-          const rings = 0.5 + 0.5 * Math.sin((v * 22 + warp) * Math.PI * 2);
-          const fibre = valueNoise(u * 64, v * 96, 3, 64, 96);
+          const warp = valueNoise(u * 4, v * 6, 7, 4, 6) * 2.6;
+          const rings = 0.5 + 0.5 * Math.sin((v * 30 + warp) * Math.PI * 2);
+          const fibre = valueNoise(u * 96, v * 128, 3, 96, 128);
           const blotch = valueNoise(u * 3, v * 3, 11, 3, 3);
-          let k = 0.55 * Math.pow(rings, 3) + 0.25 * fibre + 0.2 * blotch;
+          let k = 0.42 * Math.pow(rings, 4) + 0.22 * fibre + 0.18 * blotch;
           k = Math.min(1, Math.max(0, k));
           const i = (y * w + x) * 4;
           for (let ch = 0; ch < 3; ch++) {
