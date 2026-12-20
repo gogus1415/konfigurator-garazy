@@ -16,6 +16,7 @@
   "dependencies": {
     "@fastify/cookie": "11.1.6",
     "@fastify/rate-limit": "11.3.0",
+    "@fastify/static": "11.0.0",
     "@garage/pricing": "workspace:*",
     "@garage/shared": "workspace:*",
     "argon2": "0.45.3",

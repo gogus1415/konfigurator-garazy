@@ -12,6 +12,8 @@ const envSchema = z.object({
   /** Panel URL used in e-mails; defaults to PUBLIC_URL + /panel. */
   PANEL_URL: z.string().url().optional(),
   UPLOAD_DIR: z.string().default('./uploads'),
+  /** Built front-ends: configurator/, panel/, embed.js (production image). */
+  STATIC_DIR: z.string().optional(),
   /** Max inquiries per IP per hour. */
   INQUIRY_RATE_LIMIT: z.coerce.number().int().min(1).default(10),
   TRUST_PROXY: bool.default(false),

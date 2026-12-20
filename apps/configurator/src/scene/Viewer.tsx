@@ -10,6 +10,26 @@ import { GarageObject } from './GarageObject';
 import { Ground } from './Ground';
 import { Selection } from './Selection';
 import { rendererRef } from './controls';
+import { EMBED } from '../lib/env';
+import { shareLink } from '../lib/url';
+
+/**
+ * Embedded on a phone, AR is opened in a top-level tab: Quick Look and Scene Viewer
+ * do not start reliably from inside a cross-origin iframe.
+ */
+function openAr() {
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches;
+  if (!EMBED || !coarse) {
+    useStore.getState().setAr(true);
+    return;
+  }
+  const w = window.open('about:blank', '_blank');
+  void shareLink().then((url) => {
+    const target = `${url}${url.includes('?') ? '&' : '?'}ar=1`;
+    if (w) w.location.href = target;
+    else window.top?.location.assign(target);
+  });
+}
 
 function RegisterRenderer() {
   const gl = useThree((s) => s.gl);
@@ -204,12 +224,7 @@ export function Viewer() {
           <ImageIcon size={20} strokeWidth={1.75} aria-hidden />
           <span className="tb-label">{t('view.photo')}</span>
         </button>
-        <button
-          type="button"
-          className="btn btn--small"
-          onClick={() => s().setAr(true)}
-          data-testid="open-ar"
-        >
+        <button type="button" className="btn btn--small" onClick={openAr} data-testid="open-ar">
           <ScanLine size={20} strokeWidth={1.75} aria-hidden />
           <span className="label-long">{t('view.ar')}</span>
           <span className="label-short">{t('view.arShort')}</span>
