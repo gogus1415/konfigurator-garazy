@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Box3, Mesh, Vector3, type BufferGeometry, type Object3D } from 'three';
+import type { Mesh } from 'three';
+import { Box3, Vector3, type BufferGeometry, type Object3D } from 'three';
 import demo from '@garage/shared/tenants/demo.json' with { type: 'json' };
 import {
   garageMetrics,

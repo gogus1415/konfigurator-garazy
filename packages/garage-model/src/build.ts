@@ -1,10 +1,10 @@
+import type { Object3D } from 'three';
 import {
   CylinderGeometry,
   Group,
   InstancedMesh,
   Matrix4,
   Mesh,
-  Object3D,
   Shape,
   ShapeGeometry,
   Vector3,
