@@ -20,9 +20,24 @@
     "languages": ["pl", "de"],
     "defaultLanguage": "pl",
     "dimensions": {
-      "width": { "min": 2, "max": 12, "step": 0.25, "default": 3.5 },
-      "length": { "min": 2, "max": 15, "step": 0.25, "default": 5.5 },
-      "height": { "min": 2, "max": 3, "step": 0.05, "default": 2.25 }
+      "width": {
+        "min": 2,
+        "max": 12,
+        "step": 0.25,
+        "default": 3.5
+      },
+      "length": {
+        "min": 2,
+        "max": 15,
+        "step": 0.25,
+        "default": 5.5
+      },
+      "height": {
+        "min": 2,
+        "max": 3,
+        "step": 0.05,
+        "default": 2.25
+      }
     },
     "roof": {
       "types": ["gable", "mono"],
@@ -35,35 +50,50 @@
     "claddings": [
       {
         "id": "t7-poziom",
-        "name": { "pl": "Trapez T7 poziomy", "de": "Trapezblech T7 horizontal" },
+        "name": {
+          "pl": "Trapez T7 poziomy",
+          "de": "Trapezblech T7 horizontal"
+        },
         "surface": "wall",
         "profile": "trapezoid",
         "orientation": "horizontal"
       },
       {
         "id": "t7-pion",
-        "name": { "pl": "Trapez T7 pionowy", "de": "Trapezblech T7 vertikal" },
+        "name": {
+          "pl": "Trapez T7 pionowy",
+          "de": "Trapezblech T7 vertikal"
+        },
         "surface": "wall",
         "profile": "trapezoid",
         "orientation": "vertical"
       },
       {
         "id": "softline",
-        "name": { "pl": "Panel softline", "de": "Softline-Paneel" },
+        "name": {
+          "pl": "Panel softline",
+          "de": "Softline-Paneel"
+        },
         "surface": "wall",
         "profile": "softline",
         "orientation": "horizontal"
       },
       {
         "id": "dach-trapez",
-        "name": { "pl": "Blacha trapezowa", "de": "Trapezblech" },
+        "name": {
+          "pl": "Blacha trapezowa",
+          "de": "Trapezblech"
+        },
         "surface": "roof",
         "profile": "trapezoid",
         "orientation": "vertical"
       },
       {
         "id": "dach-dachowka",
-        "name": { "pl": "Blachodachówka", "de": "Dachpfannenblech" },
+        "name": {
+          "pl": "Blachodachówka",
+          "de": "Dachpfannenblech"
+        },
         "surface": "roof",
         "profile": "tile",
         "orientation": "vertical"
@@ -72,81 +102,114 @@
     "colors": [
       {
         "id": "ocynk",
-        "name": { "pl": "Ocynk", "de": "Verzinkt" },
+        "name": {
+          "pl": "Ocynk",
+          "de": "Verzinkt"
+        },
         "code": null,
         "hex": "#A9AEB2",
         "finish": "galvanized"
       },
       {
         "id": "ral-9010",
-        "name": { "pl": "Biały", "de": "Reinweiß" },
+        "name": {
+          "pl": "Biały",
+          "de": "Reinweiß"
+        },
         "code": "RAL 9010",
         "hex": "#F1ECE1",
         "finish": "solid"
       },
       {
         "id": "ral-9006",
-        "name": { "pl": "Srebrny", "de": "Weißaluminium" },
+        "name": {
+          "pl": "Srebrny",
+          "de": "Weißaluminium"
+        },
         "code": "RAL 9006",
         "hex": "#A1A1A0",
         "finish": "solid"
       },
       {
         "id": "ral-7016",
-        "name": { "pl": "Antracyt", "de": "Anthrazitgrau" },
+        "name": {
+          "pl": "Antracyt",
+          "de": "Anthrazitgrau"
+        },
         "code": "RAL 7016",
         "hex": "#383E42",
         "finish": "solid"
       },
       {
         "id": "ral-8017",
-        "name": { "pl": "Brąz czekoladowy", "de": "Schokoladenbraun" },
+        "name": {
+          "pl": "Brąz czekoladowy",
+          "de": "Schokoladenbraun"
+        },
         "code": "RAL 8017",
         "hex": "#45322E",
         "finish": "solid"
       },
       {
         "id": "ral-8019",
-        "name": { "pl": "Szarobrązowy", "de": "Graubraun" },
+        "name": {
+          "pl": "Szarobrązowy",
+          "de": "Graubraun"
+        },
         "code": "RAL 8019",
         "hex": "#403A3A",
         "finish": "solid"
       },
       {
         "id": "ral-3011",
-        "name": { "pl": "Czerwony brązowy", "de": "Braunrot" },
+        "name": {
+          "pl": "Czerwony brązowy",
+          "de": "Braunrot"
+        },
         "code": "RAL 3011",
         "hex": "#781F19",
         "finish": "solid"
       },
       {
         "id": "ral-6005",
-        "name": { "pl": "Zielony mchu", "de": "Moosgrün" },
+        "name": {
+          "pl": "Zielony mchu",
+          "de": "Moosgrün"
+        },
         "code": "RAL 6005",
         "hex": "#114232",
         "finish": "solid"
       },
       {
         "id": "ral-5010",
-        "name": { "pl": "Niebieski goryczki", "de": "Enzianblau" },
+        "name": {
+          "pl": "Niebieski goryczki",
+          "de": "Enzianblau"
+        },
         "code": "RAL 5010",
         "hex": "#0E4C84",
         "finish": "solid"
       },
       {
         "id": "zloty-dab",
-        "name": { "pl": "Złoty dąb", "de": "Golden Oak" },
+        "name": {
+          "pl": "Złoty dąb",
+          "de": "Golden Oak"
+        },
         "code": null,
-        "hex": "#B07436",
-        "grainHex": "#7A4A1C",
+        "hex": "#A9733F",
+        "grainHex": "#6B431F",
         "finish": "wood"
       },
       {
         "id": "orzech",
-        "name": { "pl": "Orzech", "de": "Nussbaum" },
+        "name": {
+          "pl": "Orzech",
+          "de": "Nussbaum"
+        },
         "code": null,
-        "hex": "#6B4228",
-        "grainHex": "#3E2414",
+        "hex": "#6E4B33",
+        "grainHex": "#3B2617",
         "finish": "wood"
       }
     ],
@@ -155,12 +218,27 @@
         "id": "brama-uchylna",
         "type": "gate",
         "gateKind": "upAndOver",
-        "name": { "pl": "Brama uchylna", "de": "Schwingtor" },
+        "name": {
+          "pl": "Brama uchylna",
+          "de": "Schwingtor"
+        },
         "sizes": [
-          { "width": 2.5, "height": 2.0 },
-          { "width": 2.5, "height": 2.1 },
-          { "width": 3.0, "height": 2.0 },
-          { "width": 3.0, "height": 2.25 }
+          {
+            "width": 2.5,
+            "height": 2.0
+          },
+          {
+            "width": 2.5,
+            "height": 2.1
+          },
+          {
+            "width": 3.0,
+            "height": 2.0
+          },
+          {
+            "width": 3.0,
+            "height": 2.25
+          }
         ],
         "sill": 0
       },
@@ -168,11 +246,23 @@
         "id": "brama-dwuskrzydlowa",
         "type": "gate",
         "gateKind": "doubleWing",
-        "name": { "pl": "Brama dwuskrzydłowa", "de": "Flügeltor" },
+        "name": {
+          "pl": "Brama dwuskrzydłowa",
+          "de": "Flügeltor"
+        },
         "sizes": [
-          { "width": 2.5, "height": 2.0 },
-          { "width": 3.0, "height": 2.0 },
-          { "width": 3.0, "height": 2.25 }
+          {
+            "width": 2.5,
+            "height": 2.0
+          },
+          {
+            "width": 3.0,
+            "height": 2.0
+          },
+          {
+            "width": 3.0,
+            "height": 2.25
+          }
         ],
         "sill": 0
       },
@@ -180,33 +270,69 @@
         "id": "brama-segmentowa",
         "type": "gate",
         "gateKind": "sectional",
-        "name": { "pl": "Brama segmentowa", "de": "Sektionaltor" },
+        "name": {
+          "pl": "Brama segmentowa",
+          "de": "Sektionaltor"
+        },
         "sizes": [
-          { "width": 2.5, "height": 2.125 },
-          { "width": 3.0, "height": 2.125 },
-          { "width": 3.5, "height": 2.25 },
-          { "width": 4.0, "height": 2.25 }
+          {
+            "width": 2.5,
+            "height": 2.125
+          },
+          {
+            "width": 3.0,
+            "height": 2.125
+          },
+          {
+            "width": 3.5,
+            "height": 2.25
+          },
+          {
+            "width": 4.0,
+            "height": 2.25
+          }
         ],
         "sill": 0
       },
       {
         "id": "drzwi",
         "type": "door",
-        "name": { "pl": "Drzwi", "de": "Tür" },
+        "name": {
+          "pl": "Drzwi",
+          "de": "Tür"
+        },
         "sizes": [
-          { "width": 0.9, "height": 1.9 },
-          { "width": 1.0, "height": 2.0 }
+          {
+            "width": 0.9,
+            "height": 1.9
+          },
+          {
+            "width": 1.0,
+            "height": 2.0
+          }
         ],
         "sill": 0
       },
       {
         "id": "okno",
         "type": "window",
-        "name": { "pl": "Okno uchylne", "de": "Kippfenster" },
+        "name": {
+          "pl": "Okno uchylne",
+          "de": "Kippfenster"
+        },
         "sizes": [
-          { "width": 0.8, "height": 0.6 },
-          { "width": 1.0, "height": 0.6 },
-          { "width": 1.2, "height": 0.8 }
+          {
+            "width": 0.8,
+            "height": 0.6
+          },
+          {
+            "width": 1.0,
+            "height": 0.6
+          },
+          {
+            "width": 1.2,
+            "height": 0.8
+          }
         ],
         "sill": 1.1
       }
@@ -222,13 +348,22 @@
       {
         "id": "rynny",
         "kind": "gutters",
-        "name": { "pl": "Rynny i rury spustowe", "de": "Dachrinnen und Fallrohre" },
-        "description": { "pl": "W kolorze obróbek.", "de": "In der Farbe der Kantenteile." }
+        "name": {
+          "pl": "Rynny i rury spustowe",
+          "de": "Dachrinnen und Fallrohre"
+        },
+        "description": {
+          "pl": "W kolorze obróbek.",
+          "de": "In der Farbe der Kantenteile."
+        }
       },
       {
         "id": "filc",
         "kind": "felt",
-        "name": { "pl": "Filc antykondensacyjny", "de": "Antikondensvlies" },
+        "name": {
+          "pl": "Filc antykondensacyjny",
+          "de": "Antikondensvlies"
+        },
         "description": {
           "pl": "Ogranicza skraplanie pod dachem.",
           "de": "Verringert Kondenswasser unter dem Dach."
@@ -237,7 +372,10 @@
       {
         "id": "kotwy",
         "kind": "anchoring",
-        "name": { "pl": "Kotwienie do podłoża", "de": "Bodenverankerung" },
+        "name": {
+          "pl": "Kotwienie do podłoża",
+          "de": "Bodenverankerung"
+        },
         "description": {
           "pl": "Kotwy do betonu lub kostki.",
           "de": "Anker für Beton oder Pflaster."
@@ -246,13 +384,22 @@
       {
         "id": "swietliki",
         "kind": "skylights",
-        "name": { "pl": "Świetliki dachowe", "de": "Lichtplatten im Dach" },
-        "description": { "pl": "Poliwęglan, co ok. 2 m.", "de": "Polycarbonat, ca. alle 2 m." }
+        "name": {
+          "pl": "Świetliki dachowe",
+          "de": "Lichtplatten im Dach"
+        },
+        "description": {
+          "pl": "Poliwęglan, co ok. 2 m.",
+          "de": "Polycarbonat, ca. alle 2 m."
+        }
       },
       {
         "id": "wzmocniona",
         "kind": "reinforced",
-        "name": { "pl": "Wzmocniona konstrukcja", "de": "Verstärkte Konstruktion" },
+        "name": {
+          "pl": "Wzmocniona konstrukcja",
+          "de": "Verstärkte Konstruktion"
+        },
         "description": {
           "pl": "Profil 40×40 zamiast 30×30, gęstszy rozstaw.",
           "de": "Profil 40×40 statt 30×30, engerer Abstand."
@@ -261,8 +408,14 @@
       {
         "id": "automat",
         "kind": "gateMotor",
-        "name": { "pl": "Automat do bramy", "de": "Torantrieb" },
-        "description": { "pl": "Napęd z dwoma pilotami.", "de": "Antrieb mit zwei Handsendern." }
+        "name": {
+          "pl": "Automat do bramy",
+          "de": "Torantrieb"
+        },
+        "description": {
+          "pl": "Napęd z dwoma pilotami.",
+          "de": "Antrieb mit zwei Handsendern."
+        }
       }
     ],
     "rules": [
@@ -314,13 +467,18 @@
         "de": "Unverbindlicher Richtwert ohne Montage und Anfahrt. Das verbindliche Angebot erstellt der Hersteller."
       }
     },
-    "priceRange": { "enabled": true }
+    "priceRange": {
+      "enabled": true
+    }
   },
   "defaults": {
     "width": 3.5,
     "length": 5.5,
     "height": 2.25,
-    "roof": { "type": "gable", "slope": "back" },
+    "roof": {
+      "type": "gable",
+      "slope": "back"
+    },
     "wallCladding": "t7-poziom",
     "roofCladding": "dach-trapez",
     "wallColor": "zloty-dab",

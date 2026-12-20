@@ -1,0 +1,83 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function ready(page: Page, url = '/') {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(url);
+  await expect(page.getByTestId('summary-bar')).toBeVisible();
+  await expect(page.locator('canvas')).toBeVisible();
+  return errors;
+}
+
+test('loads the demo with the default garage', async ({ page }) => {
+  const errors = await ready(page);
+  await expect(page.getByTestId('summary-bar')).toContainText('3,50 × 5,50 m');
+  await expect(page.getByTestId('summary-bar')).toContainText('19,25 m²');
+  await expect(page.getByRole('heading', { name: 'Wymiary' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('changing a dimension updates summary and URL, and survives reload', async ({ page }) => {
+  await ready(page);
+  await page.getByRole('button', { name: 'Zwiększ: Szerokość' }).click();
+  await expect(page.getByTestId('summary-bar')).toContainText('3,75 × 5,50 m');
+  await expect.poll(() => new URL(page.url()).searchParams.get('c')).toBeTruthy();
+  await page.reload();
+  await expect(page.getByTestId('summary-bar')).toContainText('3,75 × 5,50 m');
+});
+
+test('walks through all steps with the Next button', async ({ page }) => {
+  await ready(page);
+  for (const title of ['Dach', 'Ściany i kolory', 'Bramy i drzwi', 'Dodatki', 'Podsumowanie']) {
+    await page.getByTestId('cta-next').click();
+    await expect(page.getByRole('heading', { name: title, level: 2 })).toBeVisible();
+  }
+  await expect(page.getByTestId('cta-inquiry')).toBeVisible();
+  await expect(page.getByTestId('spec')).toContainText('Brama uchylna');
+});
+
+test('explains catalog rules instead of silently blocking', async ({ page }) => {
+  await ready(page);
+  await page.getByTestId('tab-openings').click();
+  await page.getByLabel('Rodzaj').first().selectOption('brama-segmentowa');
+  await expect(page.getByRole('alert').first()).toContainText('co najmniej 2,40 m');
+  await page.getByTestId('tab-summary').click();
+  await expect(page.getByText('Do poprawienia przed wysłaniem')).toBeVisible();
+});
+
+test('adds a window and a second gate', async ({ page }) => {
+  await ready(page);
+  await page.getByTestId('tab-openings').click();
+  await page.getByRole('button', { name: 'Dodaj okno' }).click();
+  await expect(page.getByText('Okno 1')).toBeVisible();
+  await page.getByTestId('tab-dimensions').click();
+  for (let i = 0; i < 12; i++)
+    await page.getByRole('button', { name: 'Zwiększ: Szerokość' }).click();
+  await page.getByTestId('tab-openings').click();
+  await page.getByRole('button', { name: 'Dodaj bramę' }).click();
+  await expect(page.getByText('Brama 2')).toBeVisible();
+});
+
+test('switches language to German', async ({ page }) => {
+  await ready(page);
+  await page.getByRole('button', { name: 'DE' }).click();
+  await expect(page.getByRole('heading', { name: 'Maße' })).toBeVisible();
+  await expect(page.getByText('Breite')).toBeVisible();
+});
+
+test('sends an inquiry and shows the thank-you screen', async ({ page }) => {
+  await ready(page);
+  await page.getByTestId('tab-summary').click();
+  await page.getByTestId('cta-inquiry').click();
+  await page.getByTestId('submit-inquiry').click();
+  await expect(page.getByText('Uzupełnij to pole.')).toBeVisible();
+  await page.fill('#f-name', 'Jan Testowy');
+  await page.fill('#f-phone', '600 100 200');
+  await page.fill('#f-email', 'jan@example.com');
+  await page.fill('#f-postalCode', '34-600');
+  await page.getByTestId('consent').check();
+  await page.getByTestId('submit-inquiry').click();
+  await expect(page.getByTestId('thanks')).toBeVisible();
+  await expect(page.getByTestId('inquiry-number')).toHaveText(/DEMO-\d{4}/);
+  await expect(page.locator('#thanks-link')).toHaveValue(/[?&]c=1/);
+});

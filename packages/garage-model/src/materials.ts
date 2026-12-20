@@ -66,7 +66,7 @@ export class MaterialLibrary {
     return this.get(`interior:${felt}`, () =>
       felt
         ? new MeshStandardMaterial({ color: '#4E5256', roughness: 1, metalness: 0 })
-        : new MeshStandardMaterial({ color: '#B9BEC2', roughness: 0.6, metalness: 0.4 }),
+        : new MeshStandardMaterial({ color: '#8F969C', roughness: 0.7, metalness: 0.3 }),
     );
   }
 

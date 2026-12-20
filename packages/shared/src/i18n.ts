@@ -61,6 +61,7 @@ const pl = {
   'openings.noRoom': 'Na tej ścianie nie ma już miejsca.',
   'openings.dragHint': 'Przeciągnij element na modelu albo użyj suwaka.',
   'openings.limitGates': 'Maksymalnie {max} bramy.',
+  'openings.fromLeft': '{value} m od lewego narożnika',
   'wall.front': 'Przód',
   'wall.back': 'Tył',
   'wall.left': 'Lewa',
@@ -79,6 +80,7 @@ const pl = {
   'view.close': 'Zamknij bramy',
   'view.cameraPresets': 'Widok kamery',
   'view.ar': 'Zobacz na swojej działce',
+  'view.arShort': 'Zobacz u siebie',
   'view.photo': 'Wstaw w zdjęcie',
   'view.loading': 'Wczytywanie modelu',
 
@@ -234,6 +236,7 @@ const de: Record<MessageKey, string> = {
   'openings.noRoom': 'An dieser Wand ist kein Platz mehr.',
   'openings.dragHint': 'Element am Modell verschieben oder den Schieberegler nutzen.',
   'openings.limitGates': 'Höchstens {max} Tore.',
+  'openings.fromLeft': '{value} m von der linken Ecke',
   'wall.front': 'Vorne',
   'wall.back': 'Hinten',
   'wall.left': 'Links',
@@ -250,6 +253,7 @@ const de: Record<MessageKey, string> = {
   'view.close': 'Tore schließen',
   'view.cameraPresets': 'Kameraansicht',
   'view.ar': 'Auf dem eigenen Grundstück ansehen',
+  'view.arShort': 'Bei mir ansehen',
   'view.photo': 'In Foto einfügen',
   'view.loading': 'Modell wird geladen',
 
