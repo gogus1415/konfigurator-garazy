@@ -2,6 +2,7 @@ import { buildApp } from './app';
 import { createDb } from './db/client';
 import { loadEnv } from './env';
 import { createMailer, noopSms } from './lib/notify';
+import { applyRetention } from './routes/panel';
 
 const env = loadEnv();
 const db = createDb(env.DATABASE_URL);
@@ -15,5 +16,13 @@ const close = async () => {
 };
 process.on('SIGTERM', () => void close());
 process.on('SIGINT', () => void close());
+
+const deps = { env, db, mailer, sms: noopSms };
+const retention = () =>
+  applyRetention(deps)
+    .then((n) => n && app.log.info(`retencja: usunięto ${n} zapytań`))
+    .catch((err: unknown) => app.log.error({ err }, 'retention failed'));
+void retention();
+setInterval(() => void retention(), 6 * 3600_000).unref();
 
 await app.listen({ host: env.HOST, port: env.PORT });
