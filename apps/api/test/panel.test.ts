@@ -6,7 +6,7 @@ import { encodeConfig, publicTenantSchema, type InquiryInput } from '@garage/sha
 import demo from '@garage/shared/tenants/demo.json';
 import { catalogs, files, inquiries, tenants } from '../src/db/schema';
 import { applyRetention } from '../src/routes/panel';
-import { upsertUser } from '../src/seed';
+import { upsertUser } from '../src/db/seed';
 import { setup, teardown, type TestCtx } from './helpers';
 
 const pub = publicTenantSchema.parse(demo);

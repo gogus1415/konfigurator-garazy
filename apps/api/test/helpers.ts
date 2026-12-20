@@ -6,9 +6,9 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app';
 import { createDb, type Db } from '../src/db/client';
 import { loadEnv } from '../src/env';
-import { runMigrations } from '../src/migrate';
+import { runMigrations } from '../src/db/migrate';
 import { LogMailer } from '../src/lib/notify';
-import { seedDemoTenant } from '../src/seed';
+import { seedDemoTenant } from '../src/db/seed';
 
 export const DATABASE_URL = process.env.DATABASE_URL;
 

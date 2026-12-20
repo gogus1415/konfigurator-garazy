@@ -1,9 +1,7 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { eq } from 'drizzle-orm';
 import { createDb } from './db/client';
 import { tenants } from './db/schema';
-import { upsertUser } from './seed';
+import { upsertUser } from './db/seed';
 
 const USAGE = `Użycie:
   node dist/cli.js create-admin <email>             (hasło z env NEW_PASSWORD)
@@ -45,6 +43,4 @@ export async function main(argv: string[]) {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  process.exit(await main(process.argv.slice(2)));
-}
+process.exit(await main(process.argv.slice(2)));
