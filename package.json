@@ -13,7 +13,8 @@
     "typecheck": "pnpm -r --parallel run typecheck",
     "test": "pnpm -r run test",
     "build": "pnpm -r run build",
-    "e2e": "pnpm --filter @garage/configurator run e2e"
+    "e2e": "pnpm --filter @garage/configurator run e2e",
+    "dev:demo": "STATIC_DEMO=1 pnpm --filter @garage/configurator dev"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
