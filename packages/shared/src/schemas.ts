@@ -1,0 +1,367 @@
+import { z } from 'zod';
+
+/* ------------------------------------------------------------------ */
+/* Basics                                                              */
+/* ------------------------------------------------------------------ */
+
+export const LANGS = ['pl', 'de'] as const;
+export const langSchema = z.enum(LANGS);
+export type Lang = z.infer<typeof langSchema>;
+
+/** Text with a required Polish version and optional translations. */
+export const localizedSchema = z.object({
+  pl: z.string().min(1),
+  de: z.string().optional(),
+});
+export type Localized = z.infer<typeof localizedSchema>;
+
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Kolor w formacie #RRGGBB');
+const id = z
+  .string()
+  .min(1)
+  .max(48)
+  .regex(/^[a-z0-9][a-z0-9-]*$/, 'Identyfikator: małe litery, cyfry, myślniki');
+
+const rangeSchema = z
+  .object({
+    min: z.number().positive(),
+    max: z.number().positive(),
+    step: z.number().positive(),
+    default: z.number().positive(),
+  })
+  .refine((r) => r.min <= r.default && r.default <= r.max, 'Wartość domyślna poza zakresem');
+export type Range = z.infer<typeof rangeSchema>;
+
+/* ------------------------------------------------------------------ */
+/* Catalog                                                             */
+/* ------------------------------------------------------------------ */
+
+export const WALLS = ['front', 'back', 'left', 'right'] as const;
+export const wallSchema = z.enum(WALLS);
+export type Wall = z.infer<typeof wallSchema>;
+
+export const ROOF_TYPES = ['gable', 'mono'] as const;
+export const roofTypeSchema = z.enum(ROOF_TYPES);
+export type RoofType = z.infer<typeof roofTypeSchema>;
+
+/** Direction the mono-pitch roof drains towards. */
+export const MONO_SLOPES = ['back', 'front', 'left', 'right'] as const;
+export const monoSlopeSchema = z.enum(MONO_SLOPES);
+export type MonoSlope = z.infer<typeof monoSlopeSchema>;
+
+export const colorSchema = z.object({
+  id,
+  name: localizedSchema,
+  /** RAL code shown next to the swatch, e.g. "RAL 7016". Null for non-RAL finishes. */
+  code: z.string().nullable(),
+  hex: hexColor,
+  finish: z.enum(['solid', 'galvanized', 'wood']),
+  /** Grain colour for wood-like finishes. */
+  grainHex: hexColor.optional(),
+});
+export type CatalogColor = z.infer<typeof colorSchema>;
+
+export const claddingSchema = z.object({
+  id,
+  name: localizedSchema,
+  surface: z.enum(['wall', 'roof']),
+  profile: z.enum(['trapezoid', 'softline', 'tile']),
+  orientation: z.enum(['horizontal', 'vertical']),
+});
+export type Cladding = z.infer<typeof claddingSchema>;
+
+const sizeSchema = z.object({ width: z.number().positive(), height: z.number().positive() });
+export type Size = z.infer<typeof sizeSchema>;
+
+export const GATE_KINDS = ['upAndOver', 'doubleWing', 'sectional'] as const;
+export const gateKindSchema = z.enum(GATE_KINDS);
+export type GateKind = z.infer<typeof gateKindSchema>;
+
+export const OPENING_TYPES = ['gate', 'door', 'window'] as const;
+export const openingTypeSchema = z.enum(OPENING_TYPES);
+export type OpeningType = z.infer<typeof openingTypeSchema>;
+
+export const openingModelSchema = z.object({
+  id,
+  type: openingTypeSchema,
+  /** Only for gates. */
+  gateKind: gateKindSchema.optional(),
+  name: localizedSchema,
+  sizes: z.array(sizeSchema).min(1),
+  /** Bottom edge above ground; 0 for gates and doors. */
+  sill: z.number().min(0).default(0),
+});
+export type OpeningModel = z.infer<typeof openingModelSchema>;
+
+export const ADDON_KINDS = [
+  'gutters',
+  'felt',
+  'anchoring',
+  'skylights',
+  'reinforced',
+  'gateMotor',
+] as const;
+export const addonKindSchema = z.enum(ADDON_KINDS);
+export type AddonKind = z.infer<typeof addonKindSchema>;
+
+export const addonSchema = z.object({
+  id,
+  kind: addonKindSchema,
+  name: localizedSchema,
+  description: localizedSchema.optional(),
+});
+export type Addon = z.infer<typeof addonSchema>;
+
+export const ruleSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('minWallHeightForGate'),
+    gateKind: gateKindSchema,
+    minHeight: z.number().positive(),
+    severity: z.enum(['error', 'warning']).default('error'),
+    message: localizedSchema,
+  }),
+  z.object({
+    kind: z.literal('addonRequiresGate'),
+    addonKind: addonKindSchema,
+    gateKinds: z.array(gateKindSchema).min(1),
+    severity: z.enum(['error', 'warning']).default('error'),
+    message: localizedSchema,
+  }),
+  z.object({
+    kind: z.literal('areaNotice'),
+    /** Footprint area in m² above which the notice is shown. */
+    maxArea: z.number().positive(),
+    severity: z.enum(['error', 'warning', 'info']).default('info'),
+    message: localizedSchema,
+  }),
+]);
+export type CatalogRule = z.infer<typeof ruleSchema>;
+
+export const catalogSchema = z.object({
+  currency: z.enum(['PLN', 'EUR']),
+  languages: z.array(langSchema).min(1),
+  defaultLanguage: langSchema,
+  dimensions: z.object({
+    width: rangeSchema,
+    length: rangeSchema,
+    height: rangeSchema,
+  }),
+  roof: z.object({
+    types: z.array(roofTypeSchema).min(1),
+    monoSlopes: z.array(monoSlopeSchema).min(1),
+    /** Target pitch; resulting rise is clamped to [minRise, maxRise]. */
+    gablePitchDeg: z.number().min(3).max(45),
+    monoPitchDeg: z.number().min(2).max(30),
+    minRise: z.number().min(0.05),
+    maxRise: z.number().min(0.1),
+  }),
+  claddings: z.array(claddingSchema).min(2),
+  colors: z.array(colorSchema).min(1),
+  openings: z.array(openingModelSchema).min(1),
+  openingLimits: z.object({
+    maxGates: z.number().int().min(1).max(8),
+    maxOpenings: z.number().int().min(1).max(30),
+    /** Minimal distance between an opening and a wall corner. */
+    cornerGap: z.number().min(0),
+    /** Minimal distance between two openings. */
+    openingGap: z.number().min(0),
+    /** Minimal distance between an opening top and the eave. */
+    topGap: z.number().min(0),
+  }),
+  addons: z.array(addonSchema),
+  rules: z.array(ruleSchema),
+  texts: z.object({
+    permitInfo: localizedSchema,
+    consent: localizedSchema,
+    thankYou: localizedSchema,
+    priceDisclaimer: localizedSchema,
+  }),
+  priceRange: z.object({
+    /** Show the "from X to Y" range to end customers (computed server-side). */
+    enabled: z.boolean(),
+  }),
+});
+export type Catalog = z.infer<typeof catalogSchema>;
+
+/* ------------------------------------------------------------------ */
+/* Theme                                                               */
+/* ------------------------------------------------------------------ */
+
+export const FONT_CHOICES = [
+  'IBM Plex Sans',
+  'Inter',
+  'Source Sans 3',
+  'Roboto',
+  'Open Sans',
+  'Lato',
+  'Work Sans',
+] as const;
+
+export const themeSchema = z.object({
+  brandName: z.string().min(1).max(80),
+  accent: hexColor,
+  accentContrast: hexColor,
+  background: hexColor,
+  surface: hexColor,
+  text: hexColor,
+  textMuted: hexColor,
+  line: hexColor,
+  sceneBackground: hexColor,
+  radius: z.number().min(0).max(16),
+  fontFamily: z.enum(FONT_CHOICES),
+  logo: z
+    .object({
+      /** Absolute URL or data: URL of an SVG/PNG logo. */
+      url: z.string().min(1),
+      alt: z.string(),
+    })
+    .nullable(),
+  customCss: z.string().max(20000).default(''),
+});
+export type Theme = z.infer<typeof themeSchema>;
+
+/* ------------------------------------------------------------------ */
+/* Garage configuration                                               */
+/* ------------------------------------------------------------------ */
+
+export const openingSchema = z.object({
+  id: z.string().min(1).max(16),
+  type: openingTypeSchema,
+  model: id,
+  wall: wallSchema,
+  /** Centre of the opening relative to the wall centre, metres; positive = right as seen from outside. */
+  x: z.number(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+});
+export type Opening = z.infer<typeof openingSchema>;
+
+export const garageConfigSchema = z.object({
+  width: z.number().positive(),
+  length: z.number().positive(),
+  height: z.number().positive(),
+  roof: z.object({
+    type: roofTypeSchema,
+    slope: monoSlopeSchema,
+  }),
+  wallCladding: id,
+  roofCladding: id,
+  wallColor: id,
+  roofColor: id,
+  trimColor: id,
+  openings: z.array(openingSchema).max(30),
+  addons: z.array(id),
+});
+export type GarageConfig = z.infer<typeof garageConfigSchema>;
+
+/* ------------------------------------------------------------------ */
+/* Tenant                                                              */
+/* ------------------------------------------------------------------ */
+
+export const tenantSlugSchema = z
+  .string()
+  .min(2)
+  .max(40)
+  .regex(/^[a-z0-9][a-z0-9-]*$/);
+
+/** Everything the public configurator needs to render a tenant. */
+export const publicTenantSchema = z.object({
+  slug: tenantSlugSchema,
+  theme: themeSchema,
+  catalog: catalogSchema,
+  defaults: garageConfigSchema,
+});
+export type PublicTenant = z.infer<typeof publicTenantSchema>;
+
+/* ------------------------------------------------------------------ */
+/* Inquiry                                                             */
+/* ------------------------------------------------------------------ */
+
+export const contactSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  phone: z
+    .string()
+    .trim()
+    .min(6)
+    .max(32)
+    .regex(/^[+0-9 ()-]+$/),
+  email: z.email().max(200),
+  postalCode: z
+    .string()
+    .trim()
+    .regex(/^(\d{2}-\d{3}|\d{5})$/),
+  message: z.string().trim().max(4000).default(''),
+  consent: z.literal(true),
+});
+export type Contact = z.infer<typeof contactSchema>;
+
+const dataUrlPng = z
+  .string()
+  .max(8_000_000)
+  .regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/);
+
+export const inquiryInputSchema = z.object({
+  tenant: tenantSlugSchema,
+  lang: langSchema,
+  contact: contactSchema,
+  config: garageConfigSchema,
+  configCode: z.string().max(2000),
+  screenshot: dataUrlPng.optional(),
+  sitePhoto: dataUrlPng.optional(),
+  /** Honeypot field: must stay empty. */
+  website: z.string().max(0).optional(),
+});
+export type InquiryInput = z.infer<typeof inquiryInputSchema>;
+
+export const INQUIRY_STATUSES = ['new', 'contacted', 'quoted', 'ordered', 'rejected'] as const;
+export const inquiryStatusSchema = z.enum(INQUIRY_STATUSES);
+export type InquiryStatus = z.infer<typeof inquiryStatusSchema>;
+
+/* ------------------------------------------------------------------ */
+/* Price list (internal, never sent to the public configurator)       */
+/* ------------------------------------------------------------------ */
+
+export const priceListSchema = z.object({
+  currency: z.enum(['PLN', 'EUR']),
+  /** Price per m² of wall cladding, by cladding id. */
+  wallPerM2: z.record(z.string(), z.number().min(0)),
+  /** Price per m² of roof cladding, by cladding id. */
+  roofPerM2: z.record(z.string(), z.number().min(0)),
+  /** Surcharge per m² for colour finishes (by finish). */
+  finishPerM2: z.object({
+    galvanized: z.number().min(0),
+    solid: z.number().min(0),
+    wood: z.number().min(0),
+  }),
+  /** Steel frame price per m² of footprint. */
+  framePerM2: z.number().min(0),
+  /** Price of one opening by opening model id (base size). */
+  openings: z.record(z.string(), z.number().min(0)),
+  /** Extra per m² of opening area above the smallest size of that model. */
+  openingExtraPerM2: z.number().min(0),
+  /** Addons: fixed price and/or per m² of footprint or per running metre of eaves. */
+  addons: z.record(
+    z.string(),
+    z.object({
+      fixed: z.number().min(0).default(0),
+      perM2: z.number().min(0).default(0),
+      perMetre: z.number().min(0).default(0),
+      perGate: z.number().min(0).default(0),
+    }),
+  ),
+  /** Margin applied on the subtotal, e.g. 0.15 = 15 %. */
+  markup: z.number().min(0).max(3),
+  transport: z.object({
+    /** Workshop location used for distance (postal code). */
+    basePostalCode: z.string(),
+    freeKm: z.number().min(0),
+    perKm: z.number().min(0),
+    /** Round trip counted (km × 2). */
+    roundTrip: z.boolean(),
+  }),
+  /** Final total is rounded to this step, e.g. 10. */
+  rounding: z.number().min(1),
+  /** Half-width of the range shown when price ranges are enabled. */
+  rangeSpread: z.number().min(0).max(1),
+});
+export type PriceList = z.infer<typeof priceListSchema>;

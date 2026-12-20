@@ -1,0 +1,351 @@
+{
+  "slug": "demo",
+  "theme": {
+    "brandName": "Stalgar – demo",
+    "accent": "#D9480F",
+    "accentContrast": "#FFFFFF",
+    "background": "#FFFFFF",
+    "surface": "#F6F7F8",
+    "text": "#1E2226",
+    "textMuted": "#5B636B",
+    "line": "#E3E5E8",
+    "sceneBackground": "#EEF0F2",
+    "radius": 6,
+    "fontFamily": "IBM Plex Sans",
+    "logo": null,
+    "customCss": ""
+  },
+  "catalog": {
+    "currency": "PLN",
+    "languages": ["pl", "de"],
+    "defaultLanguage": "pl",
+    "dimensions": {
+      "width": { "min": 2, "max": 12, "step": 0.25, "default": 3.5 },
+      "length": { "min": 2, "max": 15, "step": 0.25, "default": 5.5 },
+      "height": { "min": 2, "max": 3, "step": 0.05, "default": 2.25 }
+    },
+    "roof": {
+      "types": ["gable", "mono"],
+      "monoSlopes": ["back", "front", "left", "right"],
+      "gablePitchDeg": 15,
+      "monoPitchDeg": 6,
+      "minRise": 0.2,
+      "maxRise": 1.3
+    },
+    "claddings": [
+      {
+        "id": "t7-poziom",
+        "name": { "pl": "Trapez T7 poziomy", "de": "Trapezblech T7 horizontal" },
+        "surface": "wall",
+        "profile": "trapezoid",
+        "orientation": "horizontal"
+      },
+      {
+        "id": "t7-pion",
+        "name": { "pl": "Trapez T7 pionowy", "de": "Trapezblech T7 vertikal" },
+        "surface": "wall",
+        "profile": "trapezoid",
+        "orientation": "vertical"
+      },
+      {
+        "id": "softline",
+        "name": { "pl": "Panel softline", "de": "Softline-Paneel" },
+        "surface": "wall",
+        "profile": "softline",
+        "orientation": "horizontal"
+      },
+      {
+        "id": "dach-trapez",
+        "name": { "pl": "Blacha trapezowa", "de": "Trapezblech" },
+        "surface": "roof",
+        "profile": "trapezoid",
+        "orientation": "vertical"
+      },
+      {
+        "id": "dach-dachowka",
+        "name": { "pl": "Blachodachówka", "de": "Dachpfannenblech" },
+        "surface": "roof",
+        "profile": "tile",
+        "orientation": "vertical"
+      }
+    ],
+    "colors": [
+      {
+        "id": "ocynk",
+        "name": { "pl": "Ocynk", "de": "Verzinkt" },
+        "code": null,
+        "hex": "#A9AEB2",
+        "finish": "galvanized"
+      },
+      {
+        "id": "ral-9010",
+        "name": { "pl": "Biały", "de": "Reinweiß" },
+        "code": "RAL 9010",
+        "hex": "#F1ECE1",
+        "finish": "solid"
+      },
+      {
+        "id": "ral-9006",
+        "name": { "pl": "Srebrny", "de": "Weißaluminium" },
+        "code": "RAL 9006",
+        "hex": "#A1A1A0",
+        "finish": "solid"
+      },
+      {
+        "id": "ral-7016",
+        "name": { "pl": "Antracyt", "de": "Anthrazitgrau" },
+        "code": "RAL 7016",
+        "hex": "#383E42",
+        "finish": "solid"
+      },
+      {
+        "id": "ral-8017",
+        "name": { "pl": "Brąz czekoladowy", "de": "Schokoladenbraun" },
+        "code": "RAL 8017",
+        "hex": "#45322E",
+        "finish": "solid"
+      },
+      {
+        "id": "ral-8019",
+        "name": { "pl": "Szarobrązowy", "de": "Graubraun" },
+        "code": "RAL 8019",
+        "hex": "#403A3A",
+        "finish": "solid"
+      },
+      {
+        "id": "ral-3011",
+        "name": { "pl": "Czerwony brązowy", "de": "Braunrot" },
+        "code": "RAL 3011",
+        "hex": "#781F19",
+        "finish": "solid"
+      },
+      {
+        "id": "ral-6005",
+        "name": { "pl": "Zielony mchu", "de": "Moosgrün" },
+        "code": "RAL 6005",
+        "hex": "#114232",
+        "finish": "solid"
+      },
+      {
+        "id": "ral-5010",
+        "name": { "pl": "Niebieski goryczki", "de": "Enzianblau" },
+        "code": "RAL 5010",
+        "hex": "#0E4C84",
+        "finish": "solid"
+      },
+      {
+        "id": "zloty-dab",
+        "name": { "pl": "Złoty dąb", "de": "Golden Oak" },
+        "code": null,
+        "hex": "#B07436",
+        "grainHex": "#7A4A1C",
+        "finish": "wood"
+      },
+      {
+        "id": "orzech",
+        "name": { "pl": "Orzech", "de": "Nussbaum" },
+        "code": null,
+        "hex": "#6B4228",
+        "grainHex": "#3E2414",
+        "finish": "wood"
+      }
+    ],
+    "openings": [
+      {
+        "id": "brama-uchylna",
+        "type": "gate",
+        "gateKind": "upAndOver",
+        "name": { "pl": "Brama uchylna", "de": "Schwingtor" },
+        "sizes": [
+          { "width": 2.5, "height": 2.0 },
+          { "width": 2.5, "height": 2.1 },
+          { "width": 3.0, "height": 2.0 },
+          { "width": 3.0, "height": 2.25 }
+        ],
+        "sill": 0
+      },
+      {
+        "id": "brama-dwuskrzydlowa",
+        "type": "gate",
+        "gateKind": "doubleWing",
+        "name": { "pl": "Brama dwuskrzydłowa", "de": "Flügeltor" },
+        "sizes": [
+          { "width": 2.5, "height": 2.0 },
+          { "width": 3.0, "height": 2.0 },
+          { "width": 3.0, "height": 2.25 }
+        ],
+        "sill": 0
+      },
+      {
+        "id": "brama-segmentowa",
+        "type": "gate",
+        "gateKind": "sectional",
+        "name": { "pl": "Brama segmentowa", "de": "Sektionaltor" },
+        "sizes": [
+          { "width": 2.5, "height": 2.125 },
+          { "width": 3.0, "height": 2.125 },
+          { "width": 3.5, "height": 2.25 },
+          { "width": 4.0, "height": 2.25 }
+        ],
+        "sill": 0
+      },
+      {
+        "id": "drzwi",
+        "type": "door",
+        "name": { "pl": "Drzwi", "de": "Tür" },
+        "sizes": [
+          { "width": 0.9, "height": 1.9 },
+          { "width": 1.0, "height": 2.0 }
+        ],
+        "sill": 0
+      },
+      {
+        "id": "okno",
+        "type": "window",
+        "name": { "pl": "Okno uchylne", "de": "Kippfenster" },
+        "sizes": [
+          { "width": 0.8, "height": 0.6 },
+          { "width": 1.0, "height": 0.6 },
+          { "width": 1.2, "height": 0.8 }
+        ],
+        "sill": 1.1
+      }
+    ],
+    "openingLimits": {
+      "maxGates": 4,
+      "maxOpenings": 12,
+      "cornerGap": 0.2,
+      "openingGap": 0.2,
+      "topGap": 0.1
+    },
+    "addons": [
+      {
+        "id": "rynny",
+        "kind": "gutters",
+        "name": { "pl": "Rynny i rury spustowe", "de": "Dachrinnen und Fallrohre" },
+        "description": { "pl": "W kolorze obróbek.", "de": "In der Farbe der Kantenteile." }
+      },
+      {
+        "id": "filc",
+        "kind": "felt",
+        "name": { "pl": "Filc antykondensacyjny", "de": "Antikondensvlies" },
+        "description": {
+          "pl": "Ogranicza skraplanie pod dachem.",
+          "de": "Verringert Kondenswasser unter dem Dach."
+        }
+      },
+      {
+        "id": "kotwy",
+        "kind": "anchoring",
+        "name": { "pl": "Kotwienie do podłoża", "de": "Bodenverankerung" },
+        "description": {
+          "pl": "Kotwy do betonu lub kostki.",
+          "de": "Anker für Beton oder Pflaster."
+        }
+      },
+      {
+        "id": "swietliki",
+        "kind": "skylights",
+        "name": { "pl": "Świetliki dachowe", "de": "Lichtplatten im Dach" },
+        "description": { "pl": "Poliwęglan, co ok. 2 m.", "de": "Polycarbonat, ca. alle 2 m." }
+      },
+      {
+        "id": "wzmocniona",
+        "kind": "reinforced",
+        "name": { "pl": "Wzmocniona konstrukcja", "de": "Verstärkte Konstruktion" },
+        "description": {
+          "pl": "Profil 40×40 zamiast 30×30, gęstszy rozstaw.",
+          "de": "Profil 40×40 statt 30×30, engerer Abstand."
+        }
+      },
+      {
+        "id": "automat",
+        "kind": "gateMotor",
+        "name": { "pl": "Automat do bramy", "de": "Torantrieb" },
+        "description": { "pl": "Napęd z dwoma pilotami.", "de": "Antrieb mit zwei Handsendern." }
+      }
+    ],
+    "rules": [
+      {
+        "kind": "minWallHeightForGate",
+        "gateKind": "sectional",
+        "minHeight": 2.4,
+        "severity": "error",
+        "message": {
+          "pl": "Brama segmentowa potrzebuje miejsca na prowadnice pod dachem. Ustaw wysokość ściany na co najmniej 2,40 m albo wybierz bramę uchylną.",
+          "de": "Ein Sektionaltor braucht Platz für die Laufschienen. Stellen Sie die Wandhöhe auf mindestens 2,40 m ein oder wählen Sie ein Schwingtor."
+        }
+      },
+      {
+        "kind": "addonRequiresGate",
+        "addonKind": "gateMotor",
+        "gateKinds": ["upAndOver", "sectional"],
+        "severity": "error",
+        "message": {
+          "pl": "Automat montujemy do bramy uchylnej lub segmentowej. Dodaj taką bramę albo odznacz automat.",
+          "de": "Der Antrieb passt zu Schwing- oder Sektionaltoren. Fügen Sie ein solches Tor hinzu oder entfernen Sie den Antrieb."
+        }
+      },
+      {
+        "kind": "areaNotice",
+        "maxArea": 35,
+        "severity": "info",
+        "message": {
+          "pl": "Powierzchnia przekracza 35 m². Taki garaż zwykle wymaga pozwolenia na budowę – sprawdź w urzędzie.",
+          "de": "Die Fläche übersteigt 35 m². Dafür ist in der Regel eine Baugenehmigung nötig – bitte beim Bauamt prüfen."
+        }
+      }
+    ],
+    "texts": {
+      "permitInfo": {
+        "pl": "Garaż do 35 m² zwykle stawia się na zgłoszenie, bez pozwolenia na budowę. Szczegóły potwierdź w starostwie.",
+        "de": "Garagen bis 30 m³ umbauten Raum sind in vielen Bundesländern genehmigungsfrei. Bitte beim örtlichen Bauamt prüfen."
+      },
+      "consent": {
+        "pl": "Wyrażam zgodę na przetwarzanie moich danych przez Stalgar – demo w celu przygotowania wyceny i kontaktu w sprawie zapytania. Mogę wycofać zgodę w każdej chwili.",
+        "de": "Ich willige ein, dass Stalgar – demo meine Daten zur Erstellung eines Angebots und zur Kontaktaufnahme verarbeitet. Die Einwilligung kann jederzeit widerrufen werden."
+      },
+      "thankYou": {
+        "pl": "Dziękujemy. Odezwiemy się zwykle w ciągu jednego dnia roboczego.",
+        "de": "Vielen Dank. Wir melden uns in der Regel innerhalb eines Werktags."
+      },
+      "priceDisclaimer": {
+        "pl": "Cena orientacyjna, bez montażu i dojazdu. Ostateczną wycenę przygotuje producent.",
+        "de": "Unverbindlicher Richtwert ohne Montage und Anfahrt. Das verbindliche Angebot erstellt der Hersteller."
+      }
+    },
+    "priceRange": { "enabled": true }
+  },
+  "defaults": {
+    "width": 3.5,
+    "length": 5.5,
+    "height": 2.25,
+    "roof": { "type": "gable", "slope": "back" },
+    "wallCladding": "t7-poziom",
+    "roofCladding": "dach-trapez",
+    "wallColor": "zloty-dab",
+    "roofColor": "ral-7016",
+    "trimColor": "ral-7016",
+    "openings": [
+      {
+        "id": "o1",
+        "type": "gate",
+        "model": "brama-uchylna",
+        "wall": "front",
+        "x": 0,
+        "width": 3.0,
+        "height": 2.0
+      },
+      {
+        "id": "o2",
+        "type": "door",
+        "model": "drzwi",
+        "wall": "right",
+        "x": 1.4,
+        "width": 0.9,
+        "height": 1.9
+      }
+    ],
+    "addons": ["rynny"]
+  }
+}
