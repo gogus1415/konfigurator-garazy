@@ -81,3 +81,29 @@ test('sends an inquiry and shows the thank-you screen', async ({ page }) => {
   await expect(page.getByTestId('inquiry-number')).toHaveText(/DEMO-\d{4}/);
   await expect(page.locator('#thanks-link')).toHaveValue(/[?&]c=1/);
 });
+
+test('AR view loads the model and offers a QR code on desktop', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'QR fallback is shown on desktop only');
+  const errors = await ready(page);
+  await page.getByTestId('open-ar').click();
+  await expect(page.getByTestId('ar-dialog')).toBeVisible();
+  await expect(page.getByTestId('ar-qr').locator('svg, img').first()).toBeVisible({
+    timeout: 20_000,
+  });
+  expect(errors).toEqual([]);
+});
+
+test('places the garage on a site photo and attaches it to the summary', async ({ page }) => {
+  const errors = await ready(page);
+  await page.getByTestId('open-photo').click();
+  await expect(page.getByTestId('photo-dialog')).toBeVisible();
+  await page
+    .getByTestId('photo-input')
+    .setInputFiles(new URL('./fixtures/dzialka.jpg', import.meta.url).pathname);
+  await expect(page.locator('[data-testid^="corner-"]').first()).toBeVisible();
+  await page.getByTestId('photo-save').click();
+  await expect(page.getByTestId('photo-dialog')).toBeHidden({ timeout: 20_000 });
+  await page.getByTestId('tab-summary').click();
+  await expect(page.getByRole('img', { name: 'Zdjęcie dołączone do zapytania' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
