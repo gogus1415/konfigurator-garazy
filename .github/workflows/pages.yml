@@ -1,0 +1,61 @@
+name: Demo (GitHub Pages)
+
+# Static demo of the configurator (no API: inquiries are kept in the browser).
+# Runs only after CI passed on main.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build static demo
+        run: pnpm --filter @garage/configurator build:pages
+      - name: SPA fallback
+        run: cp apps/configurator/dist/index.html apps/configurator/dist/404.html
+      - name: Check that Pages is enabled
+        id: pages
+        uses: actions/configure-pages@v5
+        continue-on-error: true
+      - name: Pages not enabled
+        if: steps.pages.outcome != 'success'
+        run: |
+          echo "::error::GitHub Pages nie jest włączone dla repozytorium. Ustawienia → Pages → Source: GitHub Actions (prywatne repo wymaga planu GitHub Pro/Team albo upublicznienia repo). Szczegóły: PROGRESS.md, sekcja 'Czeka na Dawida'."
+          exit 1
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/configurator/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

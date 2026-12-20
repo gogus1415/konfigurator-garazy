@@ -1,0 +1,19 @@
+import { buildApp } from './app';
+import { createDb } from './db/client';
+import { loadEnv } from './env';
+import { createMailer, noopSms } from './lib/notify';
+
+const env = loadEnv();
+const db = createDb(env.DATABASE_URL);
+const mailer = createMailer(env, (m) => console.warn(m));
+const app = await buildApp({ env, db, mailer, sms: noopSms });
+
+const close = async () => {
+  await app.close();
+  await db.$client.end();
+  process.exit(0);
+};
+process.on('SIGTERM', () => void close());
+process.on('SIGINT', () => void close());
+
+await app.listen({ host: env.HOST, port: env.PORT });
