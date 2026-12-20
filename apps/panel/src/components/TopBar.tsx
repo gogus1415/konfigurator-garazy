@@ -33,6 +33,11 @@ export function TopBar({
         {me.tenant && <span className="topbar__tenant">{me.tenant.name}</span>}
       </a>
       {me.user.role === 'admin' && (
+        <a className="topbar__link" href="#/admin">
+          Producenci
+        </a>
+      )}
+      {me.user.role === 'admin' && (
         <label className="topbar__select">
           <span className="visually-hidden">Producent</span>
           <select value={tenant ?? ''} onChange={(e) => onTenant(e.target.value)}>

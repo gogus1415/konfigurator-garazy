@@ -6,6 +6,7 @@ import { Reset } from './views/Reset';
 import { InquiryList } from './views/InquiryList';
 import { InquiryDetail } from './views/InquiryDetail';
 import { TopBar } from './components/TopBar';
+import { AdminTenant, AdminTenants } from './views/Admin';
 
 export function App() {
   const route = useRoute();
@@ -47,7 +48,13 @@ export function App() {
     <div className="app">
       <TopBar me={me} tenant={tenant} onTenant={chooseTenant} onLogout={() => setMe(null)} />
       <main className="main" key={tenant ?? ''}>
-        {route.path[0] === 'inquiries' && route.path[1] ? (
+        {route.path[0] === 'admin' && me.user.role === 'admin' ? (
+          route.path[1] ? (
+            <AdminTenant slug={route.path[1]} />
+          ) : (
+            <AdminTenants />
+          )
+        ) : route.path[0] === 'inquiries' && route.path[1] ? (
           <InquiryDetail id={route.path[1]} />
         ) : (
           <InquiryList query={route.query} />
