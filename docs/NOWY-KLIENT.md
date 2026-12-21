@@ -24,6 +24,9 @@ Zakładka **Katalog** – JSON sprawdzany przed zapisem (błędy z dokładną ś
 - `colors` – kolory (`id`, `name.pl`, `name.de`, `code` RAL, `hex`, `finish`: `solid` / `galvanized` / `wood` + `grainHex` dla drewna).
 - `openings` – modele bram/drzwi/okien z dostępnymi rozmiarami.
 - `addons` – dodatki; `rules` – reguły (np. minimalna wysokość ściany dla bramy segmentowej).
+- `presets` – gotowe modele w kroku „Model” (`id`, `product`: `garage` / `carport` / `kennel` / `shelter`, `name`, `description`, pełna `config`). Każdy model musi przechodzić walidację katalogu – inaczej zapis jest odrzucany z nazwą modelu.
+- `roof.types` – `gable`, `mono`, `flat` (dach płaski z attyką, `flatPitchDeg`, `parapet`).
+- `annex.width` – zakres szerokości wiaty bocznej przy garażu (bez tego pola opcja jest ukryta).
 - `texts` – zgoda RODO, informacja o pozwoleniu, podziękowanie (PL/DE).
 - `priceRange.enabled` – czy klient widzi orientacyjne widełki ceny.
 
@@ -31,7 +34,7 @@ Usunięcie opcji używanej w domyślnej konfiguracji zostanie zablokowane z wyja
 
 ## 4. Cennik (2 min)
 
-Zakładka **Cennik**: ceny za m² ścian i dachu wg blachy, dopłaty za wykończenie, konstrukcja za m², bramy/drzwi/okna za sztukę (`openings` wg `id` modelu), dodatki, narzut, transport (`basePostalCode` siedziby, km gratis, zł/km, w dwie strony), zaokrąglenie. Cennik nigdy nie trafia do przeglądarki klienta.
+Zakładka **Cennik**: ceny za m² ścian i dachu wg blachy, dopłaty za wykończenie, konstrukcja za m², bramy/drzwi/okna za sztukę (`openings` wg `id` modelu), lamele za m² (`slatsPerM2`), słup wolnostojący (`postEach`), konstrukcja wiaty bocznej za m² (`annexFramePerM2`), attyka za mb (`parapetPerMetre`), dodatki, narzut, transport (`basePostalCode` siedziby, km gratis, zł/km, w dwie strony), zaokrąglenie. Cennik nigdy nie trafia do przeglądarki klienta.
 
 ## 5. Konto producenta (1 min)
 

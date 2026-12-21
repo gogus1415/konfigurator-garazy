@@ -23,6 +23,59 @@ const { catalog } = tenant;
 const base = tenant.defaults;
 const pl = priceListSchema.parse(demoPrices);
 
+const preset = (id: string): GarageConfig => catalog.presets.find((p) => p.id === id)!.config;
+
+describe('price of other product types', () => {
+  const keys = (c: GarageConfig) => price(c, pl, catalog).lines.map((l) => l.key);
+
+  it('carport: posts instead of wall sheets', () => {
+    const c = preset('wiata-wolnostojaca');
+    expect(keys(c)).toEqual(['frame', 'posts', 'roof', 'addon:rynny']);
+    const r = price(c, pl, catalog);
+    expect(r.lines.find((l) => l.key === 'posts')!.quantity).toBe(
+      garageMetrics(c, catalog.roof).posts,
+    );
+    expect(r.bom.find((b) => b.key === 'posts')!.quantity).toBeGreaterThan(0);
+    expect(r.total).toBeLessThan(price(base, pl, catalog).total);
+  });
+
+  it('carport at a house: fewer posts than free-standing', () => {
+    const free = garageMetrics(preset('wiata-wolnostojaca'), catalog.roof).posts;
+    const attached = garageMetrics(preset('wiata-przy-domu'), catalog.roof).posts;
+    expect(attached).toBeLessThan(free);
+  });
+
+  it('kennel: slats priced per m² with the colour finish', () => {
+    const c = preset('kojec');
+    const r = price(c, pl, catalog);
+    const slats = r.lines.find((l) => l.key === 'slats')!;
+    expect(slats.unitPrice).toBe(85 + 9);
+    expect(slats.quantity).toBeCloseTo(garageMetrics(c, catalog.roof).slatsArea, 2);
+    expect(r.bom.find((b) => b.key === 'slats')!.quantity).toBeGreaterThan(0);
+    expect(keys(c)).toContain('addon:podloga');
+  });
+
+  it('garage with a side canopy: canopy frame and the longer roof', () => {
+    const c = preset('garaz-wiatka');
+    const r = price(c, pl, catalog);
+    const m = garageMetrics(c, catalog.roof);
+    expect(r.lines.find((l) => l.key === 'annex')!.quantity).toBe(m.annexFootprint);
+    expect(r.lines.find((l) => l.key === 'roof')!.quantity).toBeCloseTo(
+      m.roofArea + m.annexRoofArea,
+      2,
+    );
+    const without = price({ ...c, annex: null }, pl, catalog);
+    expect(r.total).toBeGreaterThan(without.total);
+  });
+
+  it('flat roof: parapet along the perimeter', () => {
+    const c = preset('modern-plaski');
+    const line = price(c, pl, catalog).lines.find((l) => l.key === 'parapet')!;
+    expect(line.quantity).toBe(2 * (c.width + c.length));
+    expect(line.unitPrice).toBe(70);
+  });
+});
+
 describe('price', () => {
   it('is deterministic and itemised', () => {
     const a = price(base, pl, catalog);

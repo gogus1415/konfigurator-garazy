@@ -45,7 +45,8 @@ function RegisterRenderer() {
 
 function Sun() {
   const config = useStore((s) => s.config);
-  const r = Math.max(config.width, config.length) / 2 + 4;
+  const extra = config.annex ? config.annex.width * 2 : 0;
+  const r = Math.max(config.width + extra, config.length) / 2 + 4;
   return (
     <directionalLight
       position={[6, 11, 8]}

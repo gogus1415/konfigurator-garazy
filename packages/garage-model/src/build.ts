@@ -12,16 +12,23 @@ import {
   type Material,
 } from 'three';
 import {
+  annexOuterX,
   minWallTop,
+  parapetTop,
+  postsAlong,
+  roofHeightAt,
+  wallPoint,
   roofPitchDeg,
   roofRise,
   wallLength,
   wallTopAt,
   type Catalog,
   type CatalogColor,
+  type Cladding,
   type GarageConfig,
   type Opening,
   type Wall,
+  type WallInfill,
 } from '@garage/shared';
 import { beam, beamMatrix, box, flipped, quad, sharedUnitBox, type V3 } from './helpers.js';
 import { MaterialLibrary } from './materials.js';
@@ -50,6 +57,8 @@ export interface BuildOptions {
   frame?: boolean;
   /** 0 = closed, 1 = open. */
   open?: number;
+  /** Context objects that are not part of the product (house facade). Default true. */
+  context?: boolean;
 }
 
 export interface GarageModel {
@@ -118,94 +127,456 @@ function sillOf(ctx: Ctx, o: Opening): number {
 /* Walls                                                               */
 /* ------------------------------------------------------------------ */
 
-function buildWall(ctx: Ctx, wall: Wall): Group {
+type Infill = WallInfill | 'house';
+
+export function infillOf(config: GarageConfig, wall: Wall): Infill {
+  if (config.house === wall) return 'house';
+  return config.walls?.[wall] ?? 'clad';
+}
+
+type Hole = [a: number, b: number, y0: number, y1: number];
+
+interface PanelSpec {
+  name: string;
+  position: V3;
+  rotationY: number;
+  /** Vertices of the top edge, left to right: (s, y). The top must be concave. */
+  top: [number, number][];
+  infill: 'clad' | 'slats';
+  holes: Hole[];
+  /** Bottom of the panel (slats start a little above the ground). */
+  bottom?: number;
+}
+
+export const SLAT = { height: 0.1, gap: 0.045, thickness: 0.022, start: 0.05 } as const;
+
+/** Interval of s where the concave polyline `top` reaches at least `y`, or null. */
+export function spanAbove(top: [number, number][], y: number): [number, number] | null {
+  let left: number | null = null;
+  let right: number | null = null;
+  for (let i = 0; i < top.length; i++) {
+    const [s, h] = top[i]!;
+    if (h >= y) {
+      if (i === 0) left = s;
+      else {
+        const [sp, hp] = top[i - 1]!;
+        left = hp >= y ? sp : sp + ((y - hp) / (h - hp)) * (s - sp);
+      }
+      break;
+    }
+  }
+  for (let i = top.length - 1; i >= 0; i--) {
+    const [s, h] = top[i]!;
+    if (h >= y) {
+      if (i === top.length - 1) right = s;
+      else {
+        const [sn, hn] = top[i + 1]!;
+        right = hn >= y ? sn : s + ((h - y) / (h - hn)) * (sn - s);
+      }
+      break;
+    }
+  }
+  if (left === null || right === null || right - left < 0.02) return null;
+  return [left, right];
+}
+
+/** Subtract intervals from [a, b]. */
+function subtract(a: number, b: number, cuts: [number, number][]): [number, number][] {
+  let parts: [number, number][] = [[a, b]];
+  for (const [c0, c1] of cuts) {
+    const next: [number, number][] = [];
+    for (const [p0, p1] of parts) {
+      if (c1 <= p0 || c0 >= p1) next.push([p0, p1]);
+      else {
+        if (c0 > p0) next.push([p0, c0]);
+        if (c1 < p1) next.push([c1, p1]);
+      }
+    }
+    parts = next;
+  }
+  return parts.filter(([p0, p1]) => p1 - p0 > 0.04);
+}
+
+/** Horizontal slats with gaps filling the area under `top`, avoiding holes. */
+function slatBoards(top: [number, number][], holes: Hole[], mat: Material, z = 0): Mesh[] {
+  const out: Mesh[] = [];
+  const step = SLAT.height + SLAT.gap;
+  for (let y0 = SLAT.start; ; y0 += step) {
+    const y1 = y0 + SLAT.height;
+    const span = spanAbove(top, y1 + 0.01);
+    if (!span) break;
+    const cuts = holes
+      .filter(([, , hy0, hy1]) => y0 < hy1 && hy0 < y1)
+      .map(([ha, hb]) => [ha, hb] as [number, number]);
+    for (const [a, b] of subtract(span[0], span[1], cuts)) {
+      const m = beam(
+        [a, (y0 + y1) / 2, z],
+        [b, (y0 + y1) / 2, z],
+        SLAT.height,
+        mat,
+        SLAT.thickness,
+      );
+      m.name = 'slat';
+      out.push(m);
+    }
+  }
+  return out;
+}
+
+function wallCladding(ctx: Ctx): Cladding {
+  return (
+    ctx.catalog.claddings.find((c) => c.id === ctx.config.wallCladding) ??
+    ctx.catalog.claddings.find((c) => c.surface === 'wall')!
+  );
+}
+
+/** A vertical infill panel (sheet cladding or slats) in its own local frame. */
+function buildPanel(ctx: Ctx, spec: PanelSpec): Group {
+  const g = new Group();
+  g.name = spec.name;
+  g.position.set(...spec.position);
+  g.rotation.y = spec.rotationY;
+  const pts = spec.top;
+  if (spec.infill === 'slats') {
+    g.add(...slatBoards(pts, spec.holes, ctx.mats.boards(ctx.wallColor), -SLAT.thickness / 2));
+    return g;
+  }
+  const bottom = spec.bottom ?? 0;
+  const shape = new Shape();
+  shape.moveTo(pts[0]![0], bottom);
+  shape.lineTo(pts[pts.length - 1]![0], bottom);
+  for (let i = pts.length - 1; i >= 0; i--) shape.lineTo(pts[i]![0], pts[i]![1]);
+  shape.closePath();
+  for (const [a, b, y0, y1] of spec.holes) {
+    const hole = new Shape();
+    hole.moveTo(a, y0);
+    hole.lineTo(a, y1);
+    hole.lineTo(b, y1);
+    hole.lineTo(b, y0);
+    hole.closePath();
+    shape.holes.push(hole);
+  }
+  const outerGeo = new ShapeGeometry(shape);
+  const outer = new Mesh(outerGeo, ctx.mats.claddingSheet(ctx.wallColor, wallCladding(ctx)));
+  outer.name = spec.name.replace('-group', '');
+  outer.castShadow = true;
+  outer.receiveShadow = true;
+  const inner = new Mesh(flipped(outerGeo), ctx.mats.interior(false));
+  inner.position.z = -MODEL.wallInset;
+  inner.name = spec.name.replace('-group', '-inner');
+  inner.receiveShadow = true;
+  g.add(outer, inner);
+  return g;
+}
+
+/** Top edge of a wall as (s, y) vertices: roof line, apex, or the parapet. */
+function wallTopLine(ctx: Ctx, wall: Wall, forCladding: boolean): [number, number][] {
   const { config, catalog } = ctx;
+  const len = wallLength(config, wall);
+  const parapet = parapetTop(config, catalog.roof);
+  if (parapet !== null && forCladding) {
+    return [
+      [-len / 2, parapet],
+      [len / 2, parapet],
+    ];
+  }
+  const ss =
+    config.roof.type === 'gable' && (wall === 'front' || wall === 'back')
+      ? [-len / 2, 0, len / 2]
+      : [-len / 2, len / 2];
+  return ss.map((s) => [s, wallTopAt(config, catalog.roof, wall, s)] as [number, number]);
+}
+
+function buildWall(ctx: Ctx, wall: Wall): Group | null {
+  const { config, catalog } = ctx;
+  const infill = infillOf(config, wall);
+  if (infill === 'house' || infill === 'open') return null;
   const len = wallLength(config, wall);
   const s0 = -len / 2;
   const s1 = len / 2;
   const roof = catalog.roof;
-  const apex = config.roof.type === 'gable' && (wall === 'front' || wall === 'back');
-
-  const shape = new Shape();
-  shape.moveTo(s0, 0);
-  shape.lineTo(s1, 0);
-  shape.lineTo(s1, wallTopAt(config, roof, wall, s1));
-  if (apex) shape.lineTo(0, wallTopAt(config, roof, wall, 0));
-  shape.lineTo(s0, wallTopAt(config, roof, wall, s0));
-  shape.closePath();
+  const clad = infill === 'clad';
+  const top = wallTopLine(ctx, wall, clad);
 
   // Holes: clamp to the wall and skip any that would overlap an accepted hole,
   // so invalid configurations still render (validation explains the issue).
-  const accepted: [number, number, number, number][] = [];
+  const holes: Hole[] = [];
   for (const o of config.openings.filter((x) => x.wall === wall)) {
+    if (!clad && o.type !== 'door') continue;
     const sill = sillOf(ctx, o);
     const a = Math.max(s0 + 0.02, o.x - o.width / 2);
     const b = Math.min(s1 - 0.02, o.x + o.width / 2);
-    const top = Math.min(sill + o.height, minWallTop(config, roof, wall, a, b) - 0.02);
-    if (b - a < 0.05 || top - sill < 0.05) continue;
-    const clash = accepted.some(([a2, b2, y0, y1]) => a < b2 && a2 < b && sill < y1 && y0 < top);
+    const t = Math.min(sill + o.height, minWallTop(config, roof, wall, a, b) - 0.02);
+    if (b - a < 0.05 || t - sill < 0.05) continue;
+    const clash = holes.some(([a2, b2, y0, y1]) => a < b2 && a2 < b && sill < y1 && y0 < t);
     if (clash) continue;
-    accepted.push([a, b, sill, top]);
-    const hole = new Shape();
-    hole.moveTo(a, sill);
-    hole.lineTo(a, top);
-    hole.lineTo(b, top);
-    hole.lineTo(b, sill);
-    hole.closePath();
-    shape.holes.push(hole);
+    // Slats stop at the door frame.
+    holes.push(clad ? [a, b, sill, t] : [a - 0.05, b + 0.05, sill, t + 0.05]);
   }
 
-  const cladding =
-    catalog.claddings.find((c) => c.id === config.wallCladding) ??
-    catalog.claddings.find((c) => c.surface === 'wall')!;
-  const outerGeo = new ShapeGeometry(shape);
-  const outer = new Mesh(outerGeo, ctx.mats.claddingSheet(ctx.wallColor, cladding));
-  outer.name = `wall:${wall}`;
-  outer.castShadow = true;
-  outer.receiveShadow = true;
+  const f = wallFrame(config, wall);
+  const g = buildPanel(ctx, {
+    name: `wall-group:${wall}`,
+    position: f.position,
+    rotationY: f.rotationY,
+    top,
+    infill: clad ? 'clad' : 'slats',
+    holes,
+  });
+  g.userData.wall = wall;
 
-  const inner = new Mesh(flipped(outerGeo), ctx.mats.interior(false));
-  inner.position.z = -MODEL.wallInset;
-  inner.name = `wall-inner:${wall}`;
-  inner.receiveShadow = true;
+  if (clad && parapetTop(config, roof) === null) {
+    // Flashing along the top edge of the wall (hides the joint under the roof).
+    const band = 0.075;
+    const z = MODEL.trimThickness;
+    for (let i = 0; i < top.length - 1; i++) {
+      const [sa, ya] = top[i]!;
+      const [sb, yb] = top[i + 1]!;
+      const geo = quad(
+        [
+          [sa, ya - band, z],
+          [sb, yb - band, z],
+          [sb, yb, z],
+          [sa, ya, z],
+        ],
+        [
+          [sa, 0],
+          [sb, 0],
+          [sb, band],
+          [sa, band],
+        ],
+        [0, 0, 1],
+      );
+      const m = new Mesh(geo, ctx.mats.trim(ctx.trimColor));
+      m.name = 'wall-top-trim';
+      m.castShadow = true;
+      g.add(m);
+    }
+  }
+  return g;
+}
 
+/* ------------------------------------------------------------------ */
+/* Open structure: posts, beams, fascia, side canopy, house            */
+/* ------------------------------------------------------------------ */
+
+export const POST = { size: 0.08, beam: 0.1 } as const;
+
+function post(ctx: Ctx, x: number, z: number, top: number): Mesh {
+  const s = POST.size;
+  const m = beam([x, 0, z], [x, top, z], s, ctx.mats.trim(ctx.trimColor));
+  m.name = 'post';
+  return m;
+}
+
+/** Beam under the roof line between two world points (y = roof underside). */
+function topBeam(ctx: Ctx, a: V3, b: V3, name = 'top-beam'): Mesh {
+  const h = POST.beam;
+  const m = beam(
+    [a[0], a[1] - h / 2, a[2]],
+    [b[0], b[1] - h / 2, b[2]],
+    h,
+    ctx.mats.trim(ctx.trimColor),
+    POST.size,
+  );
+  m.name = name;
+  return m;
+}
+
+/** Posts, beams and fascias wherever a wall is not clad. */
+function buildStructure(ctx: Ctx): Group {
+  const { config, catalog } = ctx;
+  const roof = catalog.roof;
   const g = new Group();
-  g.name = `wall-group:${wall}`;
-  g.add(outer, inner);
+  g.name = 'structure';
+  const hw = config.width / 2;
+  const hl = config.length / 2;
+  const inset = POST.size / 2;
+  const h = (x: number, z: number) => roofHeightAt(config, roof, x, z);
+  const parapet = parapetTop(config, roof);
 
-  // Flashing along the top edge of the wall (hides the joint under the roof).
-  const tops: [number, number][] = [[s0, wallTopAt(config, roof, wall, s0)]];
-  if (apex) tops.push([0, wallTopAt(config, roof, wall, 0)]);
-  tops.push([s1, wallTopAt(config, roof, wall, s1)]);
-  const band = 0.075;
-  const z = MODEL.trimThickness;
-  for (let i = 0; i < tops.length - 1; i++) {
-    const [sa, ya] = tops[i]!;
-    const [sb, yb] = tops[i + 1]!;
-    const geo = quad(
-      [
-        [sa, ya - band, z],
-        [sb, yb - band, z],
-        [sb, yb, z],
-        [sa, ya, z],
-      ],
-      [
-        [sa, 0],
-        [sb, 0],
-        [sb, band],
-        [sa, band],
-      ],
-      [0, 0, 1],
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const a = infillOf(config, sz > 0 ? 'front' : 'back');
+      const b = infillOf(config, sx > 0 ? 'right' : 'left');
+      if (a === 'house' || b === 'house' || (a === 'clad' && b === 'clad')) continue;
+      const x = sx * (hw - inset);
+      const z = sz * (hl - inset);
+      g.add(post(ctx, x, z, h(x, z)));
+    }
+  }
+
+  for (const wall of WALLS) {
+    const infill = infillOf(config, wall);
+    if (infill === 'clad' || infill === 'house') continue;
+    if (wall === 'left' || wall === 'right') {
+      const sx = wall === 'right' ? 1 : -1;
+      const n = postsAlong(config.length);
+      for (let i = 1; i <= n; i++) {
+        const z = -hl + (config.length * i) / (n + 1);
+        g.add(post(ctx, sx * (hw - inset), z, h(sx * (hw - inset), z)));
+      }
+    }
+    const f = wallFrame(config, wall);
+    const top = wallTopLine(ctx, wall, false);
+    const toWorld = (s: number, y: number): V3 => {
+      const p = wallPoint(config, wall, s);
+      const out = new Vector3(0, 0, -inset).applyAxisAngle(new Vector3(0, 1, 0), f.rotationY);
+      return [p.x + out.x, y, p.z + out.z];
+    };
+    if (parapet !== null) {
+      // Flat roof: a clad fascia band from just under the roof up to the parapet.
+      g.add(
+        buildPanel(ctx, {
+          name: `fascia-group:${wall}`,
+          position: f.position,
+          rotationY: f.rotationY,
+          top: top.map(([s]) => [s, parapet] as [number, number]),
+          infill: 'clad',
+          holes: [],
+          bottom: Math.min(...top.map(([, y]) => y)) - 0.14,
+        }),
+      );
+    } else {
+      for (let i = 0; i < top.length - 1; i++) {
+        const [sa, ya] = top[i]!;
+        const [sb, yb] = top[i + 1]!;
+        g.add(topBeam(ctx, toWorld(sa, ya), toWorld(sb, yb)));
+      }
+    }
+  }
+  return g;
+}
+
+/** Side canopy under the extended roof slope: posts, edge beams and side infills. */
+function buildAnnex(ctx: Ctx): Group | null {
+  const { config, catalog } = ctx;
+  const annex = config.annex;
+  if (!annex) return null;
+  const roof = catalog.roof;
+  const g = new Group();
+  g.name = 'annex';
+  const hw = config.width / 2;
+  const hl = config.length / 2;
+  const sx = annex.side === 'right' ? 1 : -1;
+  const xo = annexOuterX(config)!;
+  const inset = POST.size / 2;
+  const xp = xo - sx * inset;
+  const h = (x: number, z: number) => roofHeightAt(config, roof, x, z);
+
+  const zs = [-hl + inset];
+  const n = postsAlong(config.length);
+  for (let i = 1; i <= n; i++) zs.push(-hl + (config.length * i) / (n + 1));
+  zs.push(hl - inset);
+  for (const z of zs) g.add(post(ctx, xp, z, h(xp, z)));
+  g.add(topBeam(ctx, [xp, h(xp, -hl), -hl], [xp, h(xp, hl), hl], 'annex-beam'));
+  const xi = sx * hw;
+  for (const z of [-hl + inset, hl - inset]) {
+    g.add(topBeam(ctx, [xi, h(xi, z), z], [xp, h(xp, z), z], 'annex-beam'));
+  }
+
+  if (config.roof.type === 'flat') {
+    const y = h(xo, 0);
+    const m = beam(
+      [xo, y - 0.02, -hl - 0.05],
+      [xo, y - 0.02, hl + 0.05],
+      0.18,
+      ctx.mats.trim(ctx.trimColor),
+      0.03,
     );
-    const m = new Mesh(geo, ctx.mats.trim(ctx.trimColor));
-    m.name = 'wall-top-trim';
-    m.castShadow = true;
+    m.name = 'annex-fascia';
     g.add(m);
   }
+
+  // Side infills: ends (front/back) between the wall and the outer posts, and the outer side.
+  const ends: { infill: WallInfill; wall: 'front' | 'back' }[] = [
+    { infill: annex.front, wall: 'front' },
+    { infill: annex.back, wall: 'back' },
+  ];
+  for (const e of ends) {
+    if (e.infill === 'open') continue;
+    const f = wallFrame(config, e.wall);
+    const zf = e.wall === 'front' ? hl : -hl;
+    // Local s along the front wall is +x; along the back wall it is -x.
+    const toS = (x: number) => (e.wall === 'front' ? x : -x);
+    const pts: [number, number][] = [
+      [toS(xi), h(xi, zf)],
+      [toS(xo), h(xo, zf)],
+    ];
+    pts.sort((p, q) => p[0] - q[0]);
+    g.add(
+      buildPanel(ctx, {
+        name: `annex-${e.wall}-group`,
+        position: f.position,
+        rotationY: f.rotationY,
+        top: pts,
+        infill: e.infill,
+        holes: [],
+      }),
+    );
+  }
+  if (annex.outer !== 'open') {
+    const wall: Wall = annex.side;
+    const f = wallFrame(config, wall);
+    // Local s on the right wall runs along -z, on the left wall along +z.
+    const toS = (z: number) => (wall === 'right' ? -z : z);
+    const pts: [number, number][] = [
+      [toS(-hl), h(xo, -hl)],
+      [toS(hl), h(xo, hl)],
+    ];
+    pts.sort((p, q) => p[0] - q[0]);
+    g.add(
+      buildPanel(ctx, {
+        name: 'annex-outer-group',
+        position: [xo, 0, 0],
+        rotationY: f.rotationY,
+        top: pts,
+        infill: annex.outer,
+        holes: [],
+      }),
+    );
+  }
+  return g;
+}
+
+/** Plastered facade of the neighbouring house (context only, not exported to AR). */
+function buildHouse(ctx: Ctx): Group | null {
+  const { config } = ctx;
+  const wall = config.house;
+  if (!wall) return null;
+  const g = new Group();
+  g.name = 'context:house';
+  g.userData.context = true;
   const f = wallFrame(config, wall);
   g.position.set(...f.position);
   g.rotation.y = f.rotationY;
-  g.userData.wall = wall;
+  const len = wallLength(config, wall);
+  const top = wallTopLine(ctx, wall, true);
+  const maxTop = Math.max(...top.map(([, y]) => y));
+  const height = Math.max(3.4, maxTop + 0.9);
+  const extra = 1.6;
+  const depth = 0.4;
+  const w = len + 2 * extra;
+  g.add(
+    box([w, height, depth], [0, height / 2, depth / 2 + 0.005], ctx.mats.plaster(), 'house-wall'),
+  );
+  g.add(
+    box(
+      [w + 0.01, 0.35, depth + 0.02],
+      [0, 0.175, depth / 2 + 0.005],
+      ctx.mats.concrete(),
+      'house-plinth',
+    ),
+  );
+  // Flashing where the roof meets the facade.
+  const flash = ctx.mats.trim(ctx.trimColor);
+  for (let i = 0; i < top.length - 1; i++) {
+    const [sa, ya] = top[i]!;
+    const [sb, yb] = top[i + 1]!;
+    const m = beam([sa, ya + 0.08, -0.02], [sb, yb + 0.08, -0.02], 0.12, flash, 0.03);
+    m.name = 'house-flashing';
+    g.add(m);
+  }
   return g;
 }
 
@@ -229,25 +600,52 @@ interface Slope {
   y: (pd: number) => number;
 }
 
+function sideOf(v: [number, number]): Wall {
+  if (v[0] > 0.5) return 'right';
+  if (v[0] < -0.5) return 'left';
+  return v[1] > 0 ? 'front' : 'back';
+}
+
 function slopes(config: GarageConfig, catalog: Catalog): Slope[] {
   const { width: W, length: L, height: h } = config;
   const rise = roofRise(config, catalog.roof);
+  const flat = config.roof.type === 'flat';
+  // Flat roofs sit inside the parapet; no overhang at the house either.
+  const over = (v: [number, number], base: number) =>
+    flat ? -0.03 : config.house === sideOf(v) ? 0 : base;
+  // The slope continues over a side canopy.
+  const ext = (v: [number, number]) =>
+    config.annex && sideOf(v) === config.annex.side ? config.annex.width + (flat ? 0.08 : 0) : 0;
+  const neg = (v: [number, number]): [number, number] => [-v[0], -v[1]];
   const eo = MODEL.eaveOverhang;
   const go = MODEL.gableOverhang;
+  const acrossRange = (a: [number, number], across: number): [number, number] => [
+    -(across / 2 + over(neg(a), go) + ext(neg(a))),
+    across / 2 + over(a, go) + ext(a),
+  ];
   if (config.roof.type === 'gable') {
     const run = W / 2;
     const y = (pd: number) => h + rise * (1 - pd / run);
-    const common = {
-      pd: [0, run + eo] as [number, number],
+    return (
+      [
+        [
+          [-1, 0],
+          [0, 1],
+        ],
+        [
+          [1, 0],
+          [0, -1],
+        ],
+      ] as [number, number][][]
+    ).map(([d, a]) => ({
+      d: d!,
+      a: a!,
+      pd: [0, run + over(d!, eo) + ext(d!)] as [number, number],
       pdInner: [0, run] as [number, number],
-      pa: [-(L / 2 + go), L / 2 + go] as [number, number],
+      pa: acrossRange(a!, L),
       paInner: [-L / 2, L / 2] as [number, number],
       y,
-    };
-    return [
-      { d: [-1, 0], a: [0, 1], ...common },
-      { d: [1, 0], a: [0, -1], ...common },
-    ];
+    }));
   }
   const dirs: Record<GarageConfig['roof']['slope'], [number, number]> = {
     back: [0, -1],
@@ -263,9 +661,9 @@ function slopes(config: GarageConfig, catalog: Catalog): Slope[] {
     {
       d,
       a,
-      pd: [-(along / 2 + eo), along / 2 + eo],
+      pd: [-(along / 2 + over(neg(d), eo) + ext(neg(d))), along / 2 + over(d, eo) + ext(d)],
       pdInner: [-along / 2, along / 2],
-      pa: [-(across / 2 + go), across / 2 + go],
+      pa: acrossRange(a, across),
       paInner: [-across / 2, across / 2],
       y: (pd: number) => h + rise * (1 - (pd + along / 2) / along),
     },
@@ -288,6 +686,7 @@ function buildRoof(ctx: Ctx): Group {
   const trim = mats.trim(ctx.trimColor);
   const t = MODEL.roofThickness;
   const pitch = (roofPitchDeg(config, catalog.roof) * Math.PI) / 180;
+  const flat = config.roof.type === 'flat';
 
   for (const s of slopes(config, catalog)) {
     const [d0, d1] = s.pd;
@@ -315,6 +714,13 @@ function buildRoof(ctx: Ctx): Group {
     bottom.receiveShadow = true;
     g.add(top, bottom);
 
+    if (ctx.addons.has('skylights')) {
+      g.add(...buildSkylights(ctx, s, slopeLen));
+    }
+
+    // Flat roofs hide behind the parapet: no visible edge trims or gutters.
+    if (flat) continue;
+
     // Verge trims along both sloped edges.
     for (const pa of [a0, a1]) {
       const hi = slopePoint(s, d0, pa, t / 2);
@@ -341,11 +747,10 @@ function buildRoof(ctx: Ctx): Group {
       m.name = 'top-trim';
       g.add(m);
     }
-
-    if (ctx.addons.has('skylights')) {
-      g.add(...buildSkylights(ctx, s, slopeLen));
-    }
   }
+
+  const parapet = parapetTop(config, catalog.roof);
+  if (parapet !== null) g.add(buildCoping(ctx, parapet));
 
   if (config.roof.type === 'gable') {
     // Ridge cap: two narrow flashings bent over the ridge.
@@ -375,6 +780,33 @@ function buildRoof(ctx: Ctx): Group {
       cap.castShadow = true;
       g.add(cap);
     }
+  }
+  return g;
+}
+
+/** Capping flashing on top of the parapet, around the whole building. */
+function buildCoping(ctx: Ctx, y: number): Group {
+  const { config } = ctx;
+  const g = new Group();
+  g.name = 'coping';
+  const trim = ctx.mats.trim(ctx.trimColor);
+  const hw = config.width / 2;
+  const hl = config.length / 2;
+  const w = 0.09;
+  const th = 0.025;
+  const o = 0.015;
+  for (const wall of WALLS) {
+    if (infillOf(config, wall) === 'house') continue;
+    const len = wallLength(config, wall) + 2 * o;
+    const along = wall === 'front' || wall === 'back';
+    const sign = wall === 'front' || wall === 'right' ? 1 : -1;
+    const c: V3 = along
+      ? [0, y + th / 2, sign * (hl + o - w / 2)]
+      : [sign * (hw + o - w / 2), y + th / 2, 0];
+    g.add(box(along ? [len, th, w] : [w, th, len], c, trim, 'coping'));
+    // Front lip of the coping.
+    const lip: V3 = along ? [0, y - 0.03, sign * (hl + o)] : [sign * (hw + o), y - 0.03, 0];
+    g.add(box(along ? [len, 0.06, 0.012] : [0.012, 0.06, len], lip, trim, 'coping'));
   }
   return g;
 }
@@ -488,10 +920,15 @@ function buildCornerTrims(ctx: Ctx): Group {
     for (const sz of [-1, 1]) {
       const x = sx * hw;
       const z = sz * hl;
-      const top = Math.min(
-        wallTopAt(config, catalog.roof, sz > 0 ? 'front' : 'back', sz > 0 ? x : -x),
-        wallTopAt(config, catalog.roof, sx > 0 ? 'right' : 'left', sx > 0 ? -z : z),
-      );
+      const wa = infillOf(config, sz > 0 ? 'front' : 'back');
+      const wb = infillOf(config, sx > 0 ? 'right' : 'left');
+      if (wa !== 'clad' || wb !== 'clad') continue;
+      const top =
+        parapetTop(config, catalog.roof) ??
+        Math.min(
+          wallTopAt(config, catalog.roof, sz > 0 ? 'front' : 'back', sz > 0 ? x : -x),
+          wallTopAt(config, catalog.roof, sx > 0 ? 'right' : 'left', sx > 0 ? -z : z),
+        );
       // Two flanges of an L-profile, slightly proud of the cladding.
       g.add(
         box(
@@ -563,8 +1000,11 @@ function gateSheet(ctx: Ctx): Material {
   return ctx.mats.claddingSheet(ctx.wallColor, cladding);
 }
 
-function buildOpening(ctx: Ctx, o: Opening): Group {
+function buildOpening(ctx: Ctx, o: Opening): Group | null {
   const { config, mats } = ctx;
+  const infill = infillOf(config, o.wall);
+  if (infill === 'open' || infill === 'house') return null;
+  if (infill === 'slats' && o.type !== 'door') return null;
   const model = ctx.catalog.openings.find((m) => m.id === o.model);
   const sill = model?.sill ?? 0;
   const g = new Group();
@@ -679,7 +1119,23 @@ function buildOpening(ctx: Ctx, o: Opening): Group {
     const pivot = new Group();
     pivot.position.set(-w / 2, 0, z);
     const leaf = new Group();
-    leaf.add(panel(w - 0.01, h - 0.01, gateSheet(ctx), back, 0.005, 0.005));
+    if (infill === 'slats') {
+      // Slatted door matching the wall.
+      const lw = w - 0.01;
+      const lh = h - 0.01;
+      const boards = slatBoards(
+        [
+          [0.005, lh],
+          [0.005 + lw, lh],
+        ],
+        [],
+        mats.boards(ctx.wallColor),
+        0,
+      ).filter((m) => m.position.y < lh - 0.02);
+      leaf.add(...boards);
+    } else {
+      leaf.add(panel(w - 0.01, h - 0.01, gateSheet(ctx), back, 0.005, 0.005));
+    }
     leaf.add(tubeFrame(w - 0.01, h - 0.01, trim, 0.005, 0.005, 0.035, -0.03));
     leaf.add(handle(ctx, w - 0.1, 1.0));
     pivot.add(leaf);
@@ -719,6 +1175,7 @@ function buildFrame(ctx: Ctx): Object3D {
   const roof = catalog.roof;
 
   for (const wall of WALLS) {
+    if (infillOf(config, wall) !== 'clad') continue;
     const len = wallLength(config, wall);
     const f = wallFrame(config, wall);
     const rot = new Matrix4().makeRotationY(f.rotationY);
@@ -784,26 +1241,32 @@ function buildFrame(ctx: Ctx): Object3D {
 
   // Rafters and purlins under each roof slope.
   for (const s of slopes(config, catalog)) {
-    const across = s.paInner[1] - s.paInner[0];
+    // Keep rafters and purlins inside the wall planes (they must not show through
+    // the cladding, e.g. below a parapet).
+    const pa0 = s.paInner[0] + inset - p / 2;
+    const pa1 = s.paInner[1] - inset + p / 2;
+    const pd0 = s.pdInner[0] + (config.roof.type === 'gable' ? 0 : inset);
+    const pd1 = s.pdInner[1] - inset;
+    const across = pa1 - pa0;
     const n = Math.max(1, Math.round(across / spacing));
     const lift = -p / 2 - 0.004;
     for (let i = 0; i <= n; i++) {
-      const pa = s.paInner[0] + p / 2 + ((across - p) * i) / n;
+      const pa = pa0 + p / 2 + ((across - p) * i) / n;
       matrices.push(
         beamMatrix(
-          new Vector3(...slopePoint(s, s.pdInner[0], pa, lift)),
-          new Vector3(...slopePoint(s, s.pdInner[1], pa, lift)),
+          new Vector3(...slopePoint(s, pd0, pa, lift)),
+          new Vector3(...slopePoint(s, pd1, pa, lift)),
           p,
         ),
       );
     }
     const purlins = 3;
     for (let j = 0; j <= purlins; j++) {
-      const pd = s.pdInner[0] + ((s.pdInner[1] - s.pdInner[0]) * j) / purlins;
+      const pd = pd0 + ((pd1 - pd0) * j) / purlins;
       matrices.push(
         beamMatrix(
-          new Vector3(...slopePoint(s, pd, s.paInner[0], lift - p)),
-          new Vector3(...slopePoint(s, pd, s.paInner[1], lift - p)),
+          new Vector3(...slopePoint(s, pd, pa0, lift - p)),
+          new Vector3(...slopePoint(s, pd, pa1, lift - p)),
           p,
         ),
       );
@@ -836,6 +1299,7 @@ function buildExtras(ctx: Ctx): Object3D[] {
       }
     }
   }
+  if (ctx.addons.has('floor')) out.push(buildFloor(ctx));
   if (ctx.addons.has('gateMotor')) {
     const gate = config.openings.find((o) => {
       const k = ctx.catalog.openings.find((m) => m.id === o.model)?.gateKind;
@@ -859,6 +1323,61 @@ function buildExtras(ctx: Ctx): Object3D[] {
     }
   }
   return out;
+}
+
+const DECK_WOOD: CatalogColor = {
+  id: 'deck-wood',
+  name: { pl: 'Drewno' },
+  code: null,
+  hex: '#A87A4D',
+  grainHex: '#7E5733',
+  finish: 'wood',
+};
+
+/** Wooden floor deck on sleepers and concrete blocks (kennels, sheds). */
+function buildFloor(ctx: Ctx): Group {
+  const { config } = ctx;
+  const g = new Group();
+  g.name = 'floor';
+  const wood = ctx.mats.boards(ctx.catalog.colors.find((c) => c.finish === 'wood') ?? DECK_WOOD);
+  const hw = config.width / 2 - 0.03;
+  const hl = config.length / 2 - 0.03;
+  const top = 0.12;
+  const th = 0.028;
+  const plank = 0.14;
+  const gap = 0.012;
+  const n = Math.max(1, Math.floor((2 * hw + gap) / (plank + gap)));
+  const pw = (2 * hw - gap * (n - 1)) / n;
+  for (let i = 0; i < n; i++) {
+    const x = -hw + pw / 2 + i * (pw + gap);
+    const m = beam([x, top - th / 2, -hl], [x, top - th / 2, hl], th, wood, pw);
+    m.name = 'deck-plank';
+    g.add(m);
+  }
+  const sleepers = Math.max(2, Math.ceil((2 * hl) / 1.2) + 1);
+  for (let j = 0; j < sleepers; j++) {
+    const z = -hl + 0.05 + ((2 * hl - 0.1) * j) / (sleepers - 1);
+    g.add(
+      beam(
+        [-hw, top - th - 0.035, z],
+        [hw, top - th - 0.035, z],
+        0.07,
+        ctx.mats.boards(DECK_WOOD),
+        0.07,
+      ),
+    );
+    for (const x of [-hw + 0.1, hw - 0.1]) {
+      g.add(
+        box(
+          [0.18, top - th - 0.07, 0.18],
+          [x, (top - th - 0.07) / 2, z],
+          ctx.mats.concrete(),
+          'deck-block',
+        ),
+      );
+    }
+  }
+  return g;
 }
 
 /* ------------------------------------------------------------------ */
@@ -886,16 +1405,27 @@ export function buildGarage(
   root.name = 'garage';
   const walls = new Group();
   walls.name = 'walls';
-  for (const w of WALLS) walls.add(buildWall(ctx, w));
+  for (const w of WALLS) {
+    const wall = buildWall(ctx, w);
+    if (wall) walls.add(wall);
+  }
   root.add(walls);
   root.add(buildRoof(ctx));
   root.add(buildCornerTrims(ctx));
+  root.add(buildStructure(ctx));
+  const annex = buildAnnex(ctx);
+  if (annex) root.add(annex);
+  if (options.context !== false) {
+    const house = buildHouse(ctx);
+    if (house) root.add(house);
+  }
 
   const openingGroups = new Map<string, Group>();
   const openings = new Group();
   openings.name = 'openings';
   for (const o of config.openings) {
     const g = buildOpening(ctx, o);
+    if (!g) continue;
     openingGroups.set(o.id, g);
     openings.add(g);
   }

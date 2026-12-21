@@ -1,4 +1,4 @@
-import type { Cladding, MonoSlope, RoofType } from '@garage/shared';
+import type { Cladding, GarageConfig, MonoSlope, RoofType } from '@garage/shared';
 
 const common = {
   className: 'diagram',
@@ -19,6 +19,12 @@ export function RoofDiagram({ type }: { type: RoofType }) {
         <>
           <path d="M34 52V26L60 10l26 16v26z" />
           <path d="M30 28 60 8l30 20" />
+          <path d="M50 52V36h20v16" />
+        </>
+      ) : type === 'flat' ? (
+        <>
+          <path d="M34 52V16h52v36z" />
+          <path d="M32 16h56" strokeWidth={3} />
           <path d="M50 52V36h20v16" />
         </>
       ) : (
@@ -68,6 +74,96 @@ export function CladdingDiagram({ cladding }: { cladding: Cladding }) {
       <rect x="22" y="8" width="76" height="40" rx="2" />
       {lines.map((d) => (
         <path key={d} d={d} strokeWidth={1} opacity={0.75} />
+      ))}
+    </svg>
+  );
+}
+
+/**
+ * Front elevation of a whole configuration: roof shape, wall infill, side canopy
+ * and the house wall. Used on preset cards, so it stays schematic.
+ */
+export function ProductDiagram({ config }: { config: GarageConfig }) {
+  const annexW = config.annex?.width ?? 0;
+  const total = config.width + annexW;
+  const s = Math.min(16, 76 / total);
+  const ground = 52;
+  const wallH = Math.min(30, config.height * 11);
+  const left = 60 - (total * s) / 2;
+  const bodyX0 = left + (config.annex?.side === 'left' ? annexW * s : 0);
+  const bodyX1 = bodyX0 + config.width * s;
+  const top = ground - wallH;
+  const roof = config.roof;
+  const rise = roof.type === 'gable' ? Math.min(14, config.width * s * 0.27) : 0;
+  const tilt = roof.type === 'mono' && (roof.slope === 'left' || roof.slope === 'right') ? 6 : 0;
+  // Roof height at x (front view).
+  const yAt = (x: number) => {
+    if (roof.type === 'gable') {
+      const mid = (bodyX0 + bodyX1) / 2;
+      return top - rise * (1 - Math.abs(x - mid) / ((bodyX1 - bodyX0) / 2));
+    }
+    if (tilt) {
+      const t = (x - bodyX0) / (bodyX1 - bodyX0);
+      return roof.slope === 'right' ? top - tilt * (1 - t) : top - tilt * t;
+    }
+    return top;
+  };
+  const x0 = config.annex?.side === 'left' ? left : bodyX0;
+  const x1 = config.annex?.side === 'right' ? bodyX1 + annexW * s : bodyX1;
+  const roofPts = roof.type === 'gable' ? [x0, (bodyX0 + bodyX1) / 2, x1] : [x0, x1];
+  const roofPath = `M${roofPts.map((x) => `${x - (x === x0 ? 3 : x === x1 ? -3 : 0)} ${yAt(x)}`).join('L')}`;
+  const front = config.house === 'front' ? 'open' : config.walls.front;
+  const lines: string[] = [];
+  if (front === 'clad') {
+    lines.push(
+      `M${bodyX0} ${ground}V${yAt(bodyX0)}${roof.type === 'gable' ? `L${(bodyX0 + bodyX1) / 2} ${yAt((bodyX0 + bodyX1) / 2)}` : ''}L${bodyX1} ${yAt(bodyX1)}V${ground}`,
+    );
+    const gate = config.openings.find((o) => o.wall === 'front' && o.type === 'gate');
+    if (gate) {
+      const gx = (bodyX0 + bodyX1) / 2 + gate.x * s;
+      const gw = (gate.width * s) / 2;
+      lines.push(
+        `M${gx - gw} ${ground}V${ground - Math.min(wallH - 4, gate.height * 11)}H${gx + gw}V${ground}`,
+      );
+    }
+  } else {
+    const posts =
+      config.house === 'left' ? [bodyX1] : config.house === 'right' ? [bodyX0] : [bodyX0, bodyX1];
+    for (const x of posts) lines.push(`M${x} ${ground}V${yAt(x)}`);
+    if (front === 'slats') {
+      for (let y = ground - 4; y > top + 2; y -= 4) lines.push(`M${bodyX0} ${y}H${bodyX1}`);
+    }
+  }
+  if (config.annex) {
+    const xo = config.annex.side === 'right' ? x1 - 1.5 : x0 + 1.5;
+    lines.push(`M${xo} ${ground}V${yAt(xo)}`);
+    if (config.annex.front === 'slats' || config.annex.front === 'clad') {
+      const a = config.annex.side === 'right' ? bodyX1 : xo;
+      const b = config.annex.side === 'right' ? xo : bodyX0;
+      const step = config.annex.front === 'slats' ? 4 : 0;
+      if (step) for (let y = ground - 4; y > yAt(xo) + 2; y -= step) lines.push(`M${a} ${y}H${b}`);
+      else lines.push(`M${a} ${ground}V${yAt(a)}M${b} ${ground}V${yAt(b)}`);
+    }
+  }
+  const house =
+    config.house === 'left'
+      ? `M${bodyX0 - 4} ${ground}V${top - 16}H${bodyX0}V${ground}`
+      : config.house === 'right'
+        ? `M${bodyX1 + 4} ${ground}V${top - 16}H${bodyX1}V${ground}`
+        : null;
+  return (
+    <svg {...common}>
+      <path d={`M8 ${ground}H112`} opacity={0.5} />
+      {house && <path d={house} strokeDasharray="2 2" />}
+      {config.house === 'back' && (
+        <path
+          d={`M${bodyX0 - 8} ${ground}V${top - 16}H${bodyX1 + 8}V${ground}`}
+          strokeDasharray="2 2"
+        />
+      )}
+      <path d={roofPath} strokeWidth={2} />
+      {lines.map((d) => (
+        <path key={d} d={d} />
       ))}
     </svg>
   );

@@ -2,7 +2,8 @@ import { formatNumber, type MonoSlope } from '@garage/shared';
 import { useStore, useTenant } from '../../state/store';
 import { useT } from '../../lib/i18n';
 import { useMetrics } from '../../lib/hooks';
-import { OptionCard, Swatches } from '../controls';
+import { Info } from 'lucide-react';
+import { ICON, OptionCard, Swatches } from '../controls';
 import { CladdingDiagram, RoofDiagram, SlopeDiagram } from '../diagrams';
 
 export function RoofStep() {
@@ -22,13 +23,17 @@ export function RoofStep() {
 
       <section className="section">
         <h3 className="section-title">{t('roof.type')}</h3>
-        <div className="options options--2" role="radiogroup" aria-label={t('roof.type')}>
+        <div
+          className={`options ${catalog.roof.types.length === 2 ? 'options--2' : 'options--3'}`}
+          role="radiogroup"
+          aria-label={t('roof.type')}
+        >
           {catalog.roof.types.map((type) => (
             <OptionCard
               key={type}
               selected={config.roof.type === type}
               onSelect={() => setRoof({ type })}
-              title={t(type === 'gable' ? 'roof.gable' : 'roof.mono')}
+              title={t(`roof.${type}`)}
               testId={`roof-${type}`}
             >
               <RoofDiagram type={type} />
@@ -37,7 +42,18 @@ export function RoofStep() {
         </div>
       </section>
 
-      {config.roof.type === 'mono' && (
+      {config.roof.type === 'flat' && (
+        <div className="notice">
+          <Info {...ICON} aria-hidden />
+          <p>
+            {t('roof.flatInfo', {
+              pitch: formatNumber(lang, catalog.roof.flatPitchDeg, 0),
+            })}
+          </p>
+        </div>
+      )}
+
+      {config.roof.type !== 'gable' && (
         <section className="section">
           <h3 className="section-title">{t('roof.slope')}</h3>
           <div

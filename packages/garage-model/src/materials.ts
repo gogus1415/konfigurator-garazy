@@ -70,6 +70,31 @@ export class MaterialLibrary {
     );
   }
 
+  /** Boards and slats: painted, galvanized or wood-textured, no sheet profile. */
+  boards(color: CatalogColor): MeshStandardMaterial {
+    return this.get(`boards:${color.id}:${color.hex}`, () => {
+      const m = new MeshStandardMaterial();
+      applyFinish(m, color);
+      if (color.finish === 'wood') m.roughness = 0.75;
+      return m;
+    });
+  }
+
+  /** Neighbouring house facade (context only). */
+  plaster(): MeshStandardMaterial {
+    return this.get(
+      'plaster',
+      () => new MeshStandardMaterial({ color: '#E4E0D8', roughness: 0.95, metalness: 0 }),
+    );
+  }
+
+  concrete(): MeshStandardMaterial {
+    return this.get(
+      'concrete',
+      () => new MeshStandardMaterial({ color: '#8A8D8F', roughness: 0.9, metalness: 0 }),
+    );
+  }
+
   steel(): MeshStandardMaterial {
     return this.get(
       'steel',

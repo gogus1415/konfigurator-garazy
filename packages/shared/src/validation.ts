@@ -1,6 +1,6 @@
-import { garageMetrics, minWallTop, wallLength } from './geometry.js';
+import { annexClearance, garageMetrics, minWallTop, wallLength } from './geometry.js';
 import { formatNumber, loc, t, type MessageKey } from './i18n.js';
-import type { Catalog, GarageConfig, Lang, Opening } from './schemas.js';
+import type { Catalog, GarageConfig, Lang, Opening, Wall } from './schemas.js';
 
 export type IssueSeverity = 'error' | 'warning' | 'info';
 
@@ -30,6 +30,19 @@ export function gateKindOf(catalog: Catalog, opening: Opening) {
  * Validate a configuration against catalog ranges, placement constraints and
  * tenant rules. Messages are localized and written for end customers.
  */
+/** Whether an opening of this type can be placed on a wall (not on the house, open walls; only doors in slats). */
+export function wallAccepts(
+  config: Pick<GarageConfig, 'walls' | 'house'>,
+  wall: Wall,
+  type: Opening['type'],
+): boolean {
+  if (config.house === wall) return false;
+  const infill = config.walls[wall];
+  if (infill === 'open') return false;
+  if (infill === 'slats') return type === 'door';
+  return true;
+}
+
 export function validateConfig(config: GarageConfig, catalog: Catalog, lang: Lang): Issue[] {
   const issues: Issue[] = [];
   const { dimensions, openingLimits: lim } = catalog;
@@ -176,6 +189,46 @@ export function validateConfig(config: GarageConfig, catalog: Catalog, lang: Lan
 
   // Tenant rules
   const metrics = garageMetrics(config, catalog.roof);
+  // Openings must sit on a clad wall (doors are also allowed in slat walls, e.g. kennels).
+  for (const o of config.openings) {
+    const label = openingLabel(config, o, lang);
+    const wall = t(lang, `wall.${o.wall}`).toLowerCase();
+    const infill = config.walls[o.wall];
+    let key: MessageKey | null = null;
+    if (config.house === o.wall) key = 'issue.openingOnHouse';
+    else if (infill === 'open') key = 'issue.openingOnOpenWall';
+    else if (infill === 'slats' && o.type !== 'door') key = 'issue.openingOnSlats';
+    if (key)
+      issues.push({
+        code: 'opening.wallInfill',
+        severity: 'error',
+        message: t(lang, key, { opening: label, wall }),
+        openingId: o.id,
+      });
+  }
+
+  if (config.annex) {
+    const r = catalog.annex?.width ?? { min: 1, max: 6 };
+    if (config.annex.width < r.min - EPS || config.annex.width > r.max + EPS)
+      issues.push({
+        code: 'range.annex',
+        severity: 'error',
+        message: t(lang, 'issue.annexRange', {
+          min: formatNumber(lang, r.min),
+          max: formatNumber(lang, r.max),
+        }),
+      });
+    if (config.house === config.annex.side)
+      issues.push({ code: 'annex.house', severity: 'error', message: t(lang, 'issue.annexHouse') });
+    const clearance = annexClearance(config, catalog.roof);
+    if (clearance !== null && clearance < 1.8 - EPS)
+      issues.push({
+        code: 'annex.low',
+        severity: clearance < 1.2 ? 'error' : 'warning',
+        message: t(lang, 'issue.annexLow', { value: formatNumber(lang, clearance) }),
+      });
+  }
+
   for (const rule of catalog.rules) {
     switch (rule.kind) {
       case 'minWallHeightForGate': {

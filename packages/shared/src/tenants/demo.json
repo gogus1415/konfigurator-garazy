@@ -40,12 +40,14 @@
       }
     },
     "roof": {
-      "types": ["gable", "mono"],
+      "types": ["gable", "mono", "flat"],
       "monoSlopes": ["back", "front", "left", "right"],
       "gablePitchDeg": 15,
       "monoPitchDeg": 6,
       "minRise": 0.2,
-      "maxRise": 1.3
+      "maxRise": 1.3,
+      "flatPitchDeg": 3,
+      "parapet": 0.2
     },
     "claddings": [
       {
@@ -416,6 +418,18 @@
           "pl": "Napęd z dwoma pilotami.",
           "de": "Antrieb mit zwei Handsendern."
         }
+      },
+      {
+        "id": "podloga",
+        "kind": "floor",
+        "name": {
+          "pl": "Podłoga drewniana",
+          "de": "Holzboden"
+        },
+        "description": {
+          "pl": "Deski na legarach i bloczkach.",
+          "de": "Dielen auf Lagerhölzern und Betonsteinen."
+        }
       }
     ],
     "rules": [
@@ -469,7 +483,550 @@
     },
     "priceRange": {
       "enabled": true
-    }
+    },
+    "annex": {
+      "width": {
+        "min": 1.5,
+        "max": 5,
+        "step": 0.25,
+        "default": 2.5
+      }
+    },
+    "presets": [
+      {
+        "id": "klasyczny",
+        "product": "garage",
+        "name": {
+          "pl": "Garaż klasyczny",
+          "de": "Klassische Garage"
+        },
+        "description": {
+          "pl": "Dach dwuspadowy, brama uchylna.",
+          "de": "Satteldach, Schwingtor."
+        },
+        "config": {
+          "product": "garage",
+          "width": 3.5,
+          "length": 5.5,
+          "height": 2.25,
+          "roof": {
+            "type": "gable",
+            "slope": "back"
+          },
+          "wallCladding": "t7-poziom",
+          "roofCladding": "dach-trapez",
+          "wallColor": "zloty-dab",
+          "roofColor": "ral-7016",
+          "trimColor": "ral-7016",
+          "openings": [
+            {
+              "id": "o1",
+              "type": "gate",
+              "model": "brama-uchylna",
+              "wall": "front",
+              "x": 0,
+              "width": 3.0,
+              "height": 2.0
+            },
+            {
+              "id": "o2",
+              "type": "door",
+              "model": "drzwi",
+              "wall": "right",
+              "x": 1.4,
+              "width": 0.9,
+              "height": 1.9
+            }
+          ],
+          "addons": ["rynny"],
+          "walls": {
+            "front": "clad",
+            "back": "clad",
+            "left": "clad",
+            "right": "clad"
+          },
+          "annex": null,
+          "house": null
+        }
+      },
+      {
+        "id": "modern-plaski",
+        "product": "garage",
+        "name": {
+          "pl": "Modern – dach płaski",
+          "de": "Modern – Flachdach"
+        },
+        "description": {
+          "pl": "Panel softline, attyka, brama segmentowa.",
+          "de": "Softline-Paneel, Attika, Sektionaltor."
+        },
+        "config": {
+          "product": "garage",
+          "width": 6,
+          "length": 6,
+          "height": 2.5,
+          "roof": {
+            "type": "flat",
+            "slope": "back"
+          },
+          "wallCladding": "softline",
+          "roofCladding": "dach-trapez",
+          "wallColor": "ral-9010",
+          "roofColor": "ral-7016",
+          "trimColor": "ral-7016",
+          "openings": [
+            {
+              "id": "o1",
+              "type": "gate",
+              "model": "brama-segmentowa",
+              "wall": "front",
+              "x": -0.85,
+              "width": 3.5,
+              "height": 2.25
+            },
+            {
+              "id": "o2",
+              "type": "door",
+              "model": "drzwi",
+              "wall": "front",
+              "x": 1.9,
+              "width": 0.9,
+              "height": 1.9
+            },
+            {
+              "id": "o3",
+              "type": "window",
+              "model": "okno",
+              "wall": "right",
+              "x": 0,
+              "width": 1.2,
+              "height": 0.8
+            }
+          ],
+          "addons": [],
+          "walls": {
+            "front": "clad",
+            "back": "clad",
+            "left": "clad",
+            "right": "clad"
+          },
+          "annex": null,
+          "house": null
+        }
+      },
+      {
+        "id": "modern-dwuspadowy",
+        "product": "garage",
+        "name": {
+          "pl": "Modern – dwuspadowy",
+          "de": "Modern – Satteldach"
+        },
+        "description": {
+          "pl": "Białe panele, grafitowe obróbki.",
+          "de": "Weiße Paneele, graphitfarbene Kanten."
+        },
+        "config": {
+          "product": "garage",
+          "width": 7,
+          "length": 6,
+          "height": 2.5,
+          "roof": {
+            "type": "gable",
+            "slope": "back"
+          },
+          "wallCladding": "softline",
+          "roofCladding": "dach-trapez",
+          "wallColor": "ral-9010",
+          "roofColor": "ral-7016",
+          "trimColor": "ral-7016",
+          "openings": [
+            {
+              "id": "o1",
+              "type": "gate",
+              "model": "brama-segmentowa",
+              "wall": "front",
+              "x": -0.9,
+              "width": 4.0,
+              "height": 2.25
+            },
+            {
+              "id": "o2",
+              "type": "window",
+              "model": "okno",
+              "wall": "front",
+              "x": 2.45,
+              "width": 1.0,
+              "height": 0.6
+            },
+            {
+              "id": "o3",
+              "type": "window",
+              "model": "okno",
+              "wall": "left",
+              "x": 0,
+              "width": 1.2,
+              "height": 0.8
+            },
+            {
+              "id": "o4",
+              "type": "door",
+              "model": "drzwi",
+              "wall": "right",
+              "x": 1.6,
+              "width": 0.9,
+              "height": 1.9
+            }
+          ],
+          "addons": ["rynny"],
+          "walls": {
+            "front": "clad",
+            "back": "clad",
+            "left": "clad",
+            "right": "clad"
+          },
+          "annex": null,
+          "house": null
+        }
+      },
+      {
+        "id": "garaz-wiatka",
+        "product": "garage",
+        "name": {
+          "pl": "Garaż z wiatą boczną",
+          "de": "Garage mit Seitendach"
+        },
+        "description": {
+          "pl": "Dach przedłużony nad wiatę.",
+          "de": "Dach über das Seitendach verlängert."
+        },
+        "config": {
+          "product": "garage",
+          "width": 4,
+          "length": 6,
+          "height": 2.5,
+          "roof": {
+            "type": "gable",
+            "slope": "back"
+          },
+          "wallCladding": "t7-poziom",
+          "roofCladding": "dach-dachowka",
+          "wallColor": "ral-8017",
+          "roofColor": "ral-8017",
+          "trimColor": "ral-8017",
+          "openings": [
+            {
+              "id": "o1",
+              "type": "gate",
+              "model": "brama-uchylna",
+              "wall": "front",
+              "x": 0,
+              "width": 3.0,
+              "height": 2.0
+            }
+          ],
+          "addons": ["rynny"],
+          "walls": {
+            "front": "clad",
+            "back": "clad",
+            "left": "clad",
+            "right": "clad"
+          },
+          "annex": {
+            "side": "right",
+            "width": 2,
+            "front": "open",
+            "back": "open",
+            "outer": "open"
+          },
+          "house": null
+        }
+      },
+      {
+        "id": "garaz-kojec",
+        "product": "garage",
+        "name": {
+          "pl": "Garaż z kojcem",
+          "de": "Garage mit Zwinger"
+        },
+        "description": {
+          "pl": "Kojec z listew pod przedłużonym dachem.",
+          "de": "Zwinger aus Latten unter verlängertem Dach."
+        },
+        "config": {
+          "product": "garage",
+          "width": 3.5,
+          "length": 5,
+          "height": 2.5,
+          "roof": {
+            "type": "gable",
+            "slope": "back"
+          },
+          "wallCladding": "t7-poziom",
+          "roofCladding": "dach-trapez",
+          "wallColor": "ral-7016",
+          "roofColor": "ral-7016",
+          "trimColor": "ral-7016",
+          "openings": [
+            {
+              "id": "o1",
+              "type": "gate",
+              "model": "brama-uchylna",
+              "wall": "front",
+              "x": 0,
+              "width": 3.0,
+              "height": 2.0
+            }
+          ],
+          "addons": [],
+          "walls": {
+            "front": "clad",
+            "back": "clad",
+            "left": "clad",
+            "right": "clad"
+          },
+          "annex": {
+            "side": "left",
+            "width": 2,
+            "front": "slats",
+            "back": "clad",
+            "outer": "slats"
+          },
+          "house": null
+        }
+      },
+      {
+        "id": "wiata-wolnostojaca",
+        "product": "carport",
+        "name": {
+          "pl": "Wiata wolnostojąca",
+          "de": "Freistehender Carport"
+        },
+        "description": {
+          "pl": "Dach jednospadowy, otwarte boki.",
+          "de": "Pultdach, offene Seiten."
+        },
+        "config": {
+          "product": "carport",
+          "width": 3.5,
+          "length": 5.5,
+          "height": 2.25,
+          "roof": {
+            "type": "mono",
+            "slope": "back"
+          },
+          "wallCladding": "t7-poziom",
+          "roofCladding": "dach-trapez",
+          "wallColor": "ocynk",
+          "roofColor": "ral-7016",
+          "trimColor": "ral-7016",
+          "openings": [],
+          "addons": ["rynny"],
+          "walls": {
+            "front": "open",
+            "back": "open",
+            "left": "open",
+            "right": "open"
+          },
+          "annex": null,
+          "house": null
+        }
+      },
+      {
+        "id": "wiata-podwojna",
+        "product": "carport",
+        "name": {
+          "pl": "Wiata dwustanowiskowa",
+          "de": "Doppelcarport"
+        },
+        "description": {
+          "pl": "Dach dwuspadowy na słupach.",
+          "de": "Satteldach auf Pfosten."
+        },
+        "config": {
+          "product": "carport",
+          "width": 6,
+          "length": 5.5,
+          "height": 2.25,
+          "roof": {
+            "type": "gable",
+            "slope": "back"
+          },
+          "wallCladding": "t7-poziom",
+          "roofCladding": "dach-dachowka",
+          "wallColor": "ocynk",
+          "roofColor": "ral-8017",
+          "trimColor": "ral-8017",
+          "openings": [],
+          "addons": ["rynny"],
+          "walls": {
+            "front": "open",
+            "back": "open",
+            "left": "open",
+            "right": "open"
+          },
+          "annex": null,
+          "house": null
+        }
+      },
+      {
+        "id": "wiata-przy-domu",
+        "product": "carport",
+        "name": {
+          "pl": "Wiata przy domu",
+          "de": "Carport am Haus"
+        },
+        "description": {
+          "pl": "Przylega do ściany domu, spad od domu.",
+          "de": "Am Haus angebaut, Gefälle vom Haus weg."
+        },
+        "config": {
+          "product": "carport",
+          "width": 3.5,
+          "length": 5.5,
+          "height": 2.3,
+          "roof": {
+            "type": "mono",
+            "slope": "right"
+          },
+          "wallCladding": "t7-poziom",
+          "roofCladding": "dach-trapez",
+          "wallColor": "ocynk",
+          "roofColor": "ral-7016",
+          "trimColor": "ral-7016",
+          "openings": [],
+          "addons": ["rynny"],
+          "walls": {
+            "front": "open",
+            "back": "open",
+            "left": "open",
+            "right": "open"
+          },
+          "annex": null,
+          "house": "left"
+        }
+      },
+      {
+        "id": "kojec",
+        "product": "kennel",
+        "name": {
+          "pl": "Kojec dla psa",
+          "de": "Hundezwinger"
+        },
+        "description": {
+          "pl": "Ściany z listew, podłoga z desek.",
+          "de": "Lattenwände, Holzboden."
+        },
+        "config": {
+          "product": "kennel",
+          "width": 3,
+          "length": 2,
+          "height": 2.0,
+          "roof": {
+            "type": "mono",
+            "slope": "back"
+          },
+          "wallCladding": "t7-poziom",
+          "roofCladding": "dach-trapez",
+          "wallColor": "ral-7016",
+          "roofColor": "ral-7016",
+          "trimColor": "ral-7016",
+          "openings": [
+            {
+              "id": "o1",
+              "type": "door",
+              "model": "drzwi",
+              "wall": "front",
+              "x": 0.6,
+              "width": 0.9,
+              "height": 1.9
+            }
+          ],
+          "addons": ["podloga"],
+          "walls": {
+            "front": "slats",
+            "back": "clad",
+            "left": "clad",
+            "right": "slats"
+          },
+          "annex": null,
+          "house": null
+        }
+      },
+      {
+        "id": "wiata-drewno",
+        "product": "shelter",
+        "name": {
+          "pl": "Wiata na drewno",
+          "de": "Holzunterstand"
+        },
+        "description": {
+          "pl": "Boki z listew, front otwarty.",
+          "de": "Seiten aus Latten, vorne offen."
+        },
+        "config": {
+          "product": "shelter",
+          "width": 3,
+          "length": 2,
+          "height": 2.0,
+          "roof": {
+            "type": "mono",
+            "slope": "back"
+          },
+          "wallCladding": "t7-poziom",
+          "roofCladding": "dach-trapez",
+          "wallColor": "orzech",
+          "roofColor": "ral-7016",
+          "trimColor": "ral-7016",
+          "openings": [],
+          "addons": ["podloga"],
+          "walls": {
+            "front": "open",
+            "back": "slats",
+            "left": "slats",
+            "right": "slats"
+          },
+          "annex": null,
+          "house": null
+        }
+      },
+      {
+        "id": "wiata-rowery",
+        "product": "shelter",
+        "name": {
+          "pl": "Wiata na rowery",
+          "de": "Fahrradunterstand"
+        },
+        "description": {
+          "pl": "Tył osłonięty blachą.",
+          "de": "Rückwand aus Blech."
+        },
+        "config": {
+          "product": "shelter",
+          "width": 3,
+          "length": 2,
+          "height": 2.0,
+          "roof": {
+            "type": "mono",
+            "slope": "back"
+          },
+          "wallCladding": "t7-poziom",
+          "roofCladding": "dach-trapez",
+          "wallColor": "ral-7016",
+          "roofColor": "ral-7016",
+          "trimColor": "ral-7016",
+          "openings": [],
+          "addons": [],
+          "walls": {
+            "front": "open",
+            "back": "clad",
+            "left": "open",
+            "right": "open"
+          },
+          "annex": null,
+          "house": null
+        }
+      }
+    ]
   },
   "defaults": {
     "width": 3.5,

@@ -61,11 +61,53 @@ describe('configurator store', () => {
 
   it('navigates steps and requests camera moves', () => {
     const s = useStore.getState();
-    const nonce = s.camera.nonce;
+    s.setStep('dimensions');
+    const nonce = useStore.getState().camera.nonce;
     s.nextStep();
     expect(useStore.getState().step).toBe('roof');
     expect(useStore.getState().camera.nonce).toBe(nonce + 1);
     s.prevStep();
     expect(useStore.getState().step).toBe('dimensions');
+  });
+
+  it('applies a preset and highlights it', () => {
+    useStore.getState().applyPreset('kojec');
+    const st = useStore.getState();
+    expect(st.presetId).toBe('kojec');
+    expect(st.config.product).toBe('kennel');
+    expect(st.config.walls.front).toBe('slats');
+  });
+
+  it('drops openings that cannot stay on an open or slatted wall', () => {
+    const s = useStore.getState();
+    s.setWallInfill('front', 'open');
+    expect(useStore.getState().config.openings.some((o) => o.wall === 'front')).toBe(false);
+    s.setWallInfill('right', 'slats');
+    // The door on the right wall stays (doors are allowed in slat walls).
+    expect(useStore.getState().config.openings.some((o) => o.wall === 'right')).toBe(true);
+  });
+
+  it('attaches to a house: no openings there, roof drains away', () => {
+    useStore.getState().applyPreset('wiata-wolnostojaca');
+    useStore.getState().setHouse('right');
+    const { config } = useStore.getState();
+    expect(config.house).toBe('right');
+    expect(config.roof).toEqual({ type: 'mono', slope: 'left' });
+    expect(
+      validateConfig(config, tenant.catalog, 'pl').filter((i) => i.severity === 'error'),
+    ).toEqual([]);
+  });
+
+  it('adds a side canopy on the free side, within the catalog range', () => {
+    const s = useStore.getState();
+    s.setHouse('right');
+    s.setAnnex({});
+    expect(useStore.getState().config.annex?.side).toBe('left');
+    s.setAnnex({ width: 99 });
+    expect(useStore.getState().config.annex?.width).toBe(5);
+    s.setAnnex({ side: 'right' });
+    expect(useStore.getState().config.house).toBeNull();
+    s.setAnnex(null);
+    expect(useStore.getState().config.annex).toBeNull();
   });
 });

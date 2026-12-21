@@ -1,24 +1,37 @@
 import { create } from 'zustand';
 import {
+  annexClearance,
   newOpeningId,
   placeOpening,
   reflowOpenings,
   wallLength,
+  type Annex,
   type GarageConfig,
   type Lang,
   type Opening,
   type OpeningType,
   type PublicTenant,
   type Wall,
+  type WallInfill,
+  wallAccepts,
 } from '@garage/shared';
 
-export const STEPS = ['dimensions', 'roof', 'walls', 'openings', 'addons', 'summary'] as const;
+export const STEPS = [
+  'model',
+  'dimensions',
+  'roof',
+  'walls',
+  'openings',
+  'addons',
+  'summary',
+] as const;
 export type StepId = (typeof STEPS)[number];
 
 export type CameraPreset = 'front' | 'side' | 'threeQuarter' | 'top' | 'back' | 'roof';
 
 /** Camera framing used when entering a step. */
 export const STEP_CAMERA: Record<StepId, CameraPreset> = {
+  model: 'threeQuarter',
   dimensions: 'threeQuarter',
   roof: 'roof',
   walls: 'side',
@@ -41,6 +54,8 @@ interface State {
   lang: Lang;
   config: GarageConfig;
   step: StepId;
+  /** Preset the configuration started from (highlighted in the Model step). */
+  presetId: string | null;
   visited: Set<StepId>;
   view: View;
   showDims: boolean;
@@ -72,6 +87,10 @@ interface Actions {
   moveOpening(id: string, x: number): void;
   removeOpening(id: string): void;
   toggleAddon(id: string): void;
+  applyPreset(id: string): void;
+  setWallInfill(wall: Wall, infill: WallInfill): void;
+  setAnnex(annex: Partial<Annex> | null): void;
+  setHouse(wall: Wall | null): void;
   selectOpening(id: string | null): void;
   setDragging(d: boolean): void;
   toggleDims(): void;
@@ -100,7 +119,18 @@ const EMPTY_CONFIG: GarageConfig = {
   trimColor: 'x',
   openings: [],
   addons: [],
+  product: 'garage',
+  walls: { front: 'clad', back: 'clad', left: 'clad', right: 'clad' },
+  annex: null,
+  house: null,
 };
+
+const OPPOSITE: Record<Wall, Wall> = { front: 'back', back: 'front', left: 'right', right: 'left' };
+
+/** Drop openings that cannot sit on a wall with the given infill. */
+function keepOpenings(config: GarageConfig): Opening[] {
+  return config.openings.filter((o) => wallAccepts(config, o.wall, o.type));
+}
 
 function snapToStep(value: number, min: number, max: number, step: number): number {
   const v = Math.min(max, Math.max(min, value));
@@ -121,8 +151,9 @@ export const useStore = create<Store>()((set, get) => ({
   tenant: null,
   lang: 'pl',
   config: EMPTY_CONFIG,
-  step: 'dimensions',
-  visited: new Set<StepId>(['dimensions']),
+  step: 'model',
+  presetId: null,
+  visited: new Set<StepId>(['model']),
   view: 'configure',
   showDims: false,
   open: false,
@@ -136,7 +167,15 @@ export const useStore = create<Store>()((set, get) => ({
   photoOpen: false,
 
   init(tenant, config, lang) {
-    set({ tenant, config: reflowOpenings(config, tenant.catalog), lang });
+    const preset = tenant.catalog.presets.find(
+      (p) => JSON.stringify(p.config) === JSON.stringify(config),
+    );
+    set({
+      tenant,
+      config: reflowOpenings(config, tenant.catalog),
+      lang,
+      presetId: preset?.id ?? null,
+    });
   },
 
   setLang(lang) {
@@ -196,7 +235,7 @@ export const useStore = create<Store>()((set, get) => ({
       return false;
     }
     if (config.openings.length >= catalog.openingLimits.maxOpenings) return false;
-    for (const wall of WALL_ORDER[type]) {
+    for (const wall of WALL_ORDER[type].filter((w) => wallAccepts(config, w, type))) {
       // Try sizes from the most common (first) to the smallest.
       const sizes = [...model.sizes].sort((a, b) => b.width * b.height - a.width * a.height);
       const ordered = type === 'gate' ? sizes : [model.sizes[0]!, ...sizes];
@@ -308,6 +347,82 @@ export const useStore = create<Store>()((set, get) => ({
     set({ config: { ...config, addons } });
   },
 
+  applyPreset(id) {
+    const { tenant, camera } = get();
+    const preset = tenant?.catalog.presets.find((p) => p.id === id);
+    if (!tenant || !preset) return;
+    set({
+      config: reflowOpenings(structuredClone(preset.config), tenant.catalog),
+      presetId: id,
+      selectedOpening: null,
+      open: false,
+      camera: { preset: 'threeQuarter', nonce: camera.nonce + 1 },
+    });
+  },
+
+  setWallInfill(wall, infill) {
+    const { config } = get();
+    const next: GarageConfig = {
+      ...config,
+      walls: { ...config.walls, [wall]: infill },
+      house: config.house === wall ? null : config.house,
+    };
+    set({ config: { ...next, openings: keepOpenings(next) } });
+  },
+
+  setAnnex(patch) {
+    const { tenant, config } = get();
+    if (!tenant) return;
+    if (patch === null) {
+      set({ config: { ...config, annex: null } });
+      return;
+    }
+    const range = tenant.catalog.annex?.width ?? { min: 1, max: 6, step: 0.25, default: 2.5 };
+    const base: Annex = config.annex ?? {
+      side: config.house === 'right' ? 'left' : 'right',
+      width: range.default,
+      front: 'open',
+      back: 'open',
+      outer: 'open',
+    };
+    const annex = { ...base, ...patch };
+    annex.width = snapToStep(annex.width, range.min, range.max, range.step);
+    if (!config.annex && patch.width === undefined) {
+      // New canopy: start with a width that keeps a car-friendly clear height.
+      while (
+        annex.width - range.step >= range.min - 1e-9 &&
+        (annexClearance({ ...config, annex }, tenant.catalog.roof) ?? 99) < 2
+      ) {
+        annex.width = snapToStep(annex.width - range.step, range.min, range.max, range.step);
+      }
+    }
+    // The canopy cannot stand where the house is.
+    const house = config.house === annex.side ? null : config.house;
+    set({ config: { ...config, annex, house } });
+  },
+
+  setHouse(wall) {
+    const { tenant, config } = get();
+    if (!tenant) return;
+    let next: GarageConfig = { ...config, house: wall };
+    if (wall) {
+      next.walls = { ...config.walls, [wall]: 'open' };
+      if (config.annex?.side === wall) next.annex = null;
+      // The roof drains away from the house wall.
+      if (next.roof.type !== 'gable' || wall === 'left' || wall === 'right') {
+        const types = tenant.catalog.roof.types;
+        const type =
+          next.roof.type === 'gable' ? (types.includes('mono') ? 'mono' : 'gable') : next.roof.type;
+        const slope = OPPOSITE[wall];
+        if (type !== 'gable' && tenant.catalog.roof.monoSlopes.includes(slope)) {
+          next.roof = { type, slope };
+        }
+      }
+    }
+    next = { ...next, openings: keepOpenings(next) };
+    set({ config: reflowOpenings(next, tenant.catalog) });
+  },
+
   selectOpening(id) {
     set({ selectedOpening: id });
   },
@@ -348,8 +463,9 @@ export const useStore = create<Store>()((set, get) => ({
     if (!tenant) return;
     set({
       config: tenant.defaults,
-      step: 'dimensions',
-      visited: new Set(['dimensions']),
+      step: 'model',
+      presetId: null,
+      visited: new Set(['model']),
       view: 'configure',
       thanks: null,
       sitePhoto: null,

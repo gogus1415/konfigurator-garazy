@@ -5,6 +5,7 @@ import { STEPS, useStore, useTenant } from '../state/store';
 import { useT } from '../lib/i18n';
 import { useEstimate, useIssues } from '../lib/hooks';
 import { ICON } from './controls';
+import { ModelStep } from './steps/ModelStep';
 import { DimensionsStep } from './steps/DimensionsStep';
 import { RoofStep } from './steps/RoofStep';
 import { WallsStep } from './steps/WallsStep';
@@ -13,6 +14,7 @@ import { AddonsStep } from './steps/AddonsStep';
 import { SummaryStep } from './steps/SummaryStep';
 
 const STEP_VIEWS = {
+  model: ModelStep,
   dimensions: DimensionsStep,
   roof: RoofStep,
   walls: WallsStep,

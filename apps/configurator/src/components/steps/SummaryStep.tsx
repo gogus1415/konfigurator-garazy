@@ -9,6 +9,8 @@ import { ICON } from '../controls';
 
 function stepForIssue(code: string, openingId?: string): StepId {
   if (code.startsWith('range.')) return 'dimensions';
+  if (code.startsWith('annex.')) return 'dimensions';
+  if (code === 'opening.wallInfill') return 'walls';
   if (openingId || code.startsWith('opening') || code.startsWith('openings')) return 'openings';
   if (code.startsWith('rule.addon')) return 'addons';
   return 'dimensions';

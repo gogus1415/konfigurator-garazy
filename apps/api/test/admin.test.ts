@@ -131,6 +131,20 @@ describe('admin', () => {
     expect(badCatalog.statusCode).toBe(400);
     expect(badCatalog.json<{ issues: string[] }>().issues[0]).toContain('colors');
 
+    // A ready-made model referring to a missing colour is refused with its id.
+    const presets = (
+      d.catalog as unknown as { presets: { id: string; config: { wallColor: string } }[] }
+    ).presets;
+    expect(presets.length).toBeGreaterThan(0);
+    const broken = presets.map((p, i) =>
+      i === 0 ? { ...p, config: { ...p.config, wallColor: 'nie-ma' } } : p,
+    );
+    const badPreset = await req(admin, 'PUT', '/api/panel/admin/tenants/blachy-nowak/catalog', {
+      catalog: { ...d.catalog, presets: broken },
+    });
+    expect(badPreset.statusCode).toBe(400);
+    expect(badPreset.json<{ issues: string[] }>().issues[0]).toContain(`presets.${presets[0]!.id}`);
+
     const okCatalog = await req(admin, 'PUT', '/api/panel/admin/tenants/blachy-nowak/catalog', {
       catalog: d.catalog,
     });

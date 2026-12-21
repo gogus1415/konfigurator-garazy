@@ -166,6 +166,14 @@ export async function adminRoutes(app: FastifyInstance, deps: AppDeps) {
           ...defaultsIssues.filter((i) => i.severity === 'error').map((i) => i.message),
         ],
       });
+    // Every ready-made model must be valid too (otherwise a customer would start from an error).
+    const presetIssues = catalog.presets.flatMap((p) =>
+      validateConfig(p.config, catalog, 'pl')
+        .filter((i) => i.severity === 'error')
+        .map((i) => `presets.${p.id}: ${i.message}`),
+    );
+    if (presetIssues.length > 0)
+      return reply.code(400).send({ error: 'invalid', issues: presetIssues });
     await db
       .update(catalogs)
       .set({ data: catalog, updatedAt: new Date() })
