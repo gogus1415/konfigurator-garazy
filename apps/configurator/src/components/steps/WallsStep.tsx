@@ -9,6 +9,7 @@ export function WallsStep() {
   const config = useStore((s) => s.config);
   const setOption = useStore((s) => s.setOption);
   const setWallInfill = useStore((s) => s.setWallInfill);
+  const setColor = useStore((s) => s.setAccentColor);
   const { t, loc } = useT();
   const { catalog } = tenant;
   const walls = (['front', 'back', 'left', 'right'] as Wall[]).filter((w) => w !== config.house);
@@ -68,6 +69,30 @@ export function WallsStep() {
             colors={catalog.colors}
             value={config.wallColor}
             onChange={(id) => setOption('wallColor', id)}
+          />
+        </section>
+      )}
+      {config.openings.some((o) => o.type !== 'window') && (
+        <section className="section">
+          <h3 className="section-title">{t('walls.openingColor')}</h3>
+          <Swatches
+            name="openings"
+            label={t('walls.openingColor')}
+            colors={catalog.colors}
+            value={config.openingColor ?? config.wallColor}
+            onChange={(id) => setColor('openingColor', id)}
+          />
+        </section>
+      )}
+      {infills.includes('slats') && (
+        <section className="section">
+          <h3 className="section-title">{t('walls.slatColor')}</h3>
+          <Swatches
+            name="slats"
+            label={t('walls.slatColor')}
+            colors={catalog.colors}
+            value={config.slatColor ?? config.wallColor}
+            onChange={(id) => setColor('slatColor', id)}
           />
         </section>
       )}

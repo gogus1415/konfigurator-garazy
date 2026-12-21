@@ -88,6 +88,8 @@ interface Actions {
   removeOpening(id: string): void;
   toggleAddon(id: string): void;
   applyPreset(id: string): void;
+  /** Gate/door or slat colour; choosing the wall colour clears the override. */
+  setAccentColor(field: 'openingColor' | 'slatColor', id: string): void;
   setWallInfill(wall: Wall, infill: WallInfill): void;
   setAnnex(annex: Partial<Annex> | null): void;
   setHouse(wall: Wall | null): void;
@@ -123,6 +125,8 @@ const EMPTY_CONFIG: GarageConfig = {
   walls: { front: 'clad', back: 'clad', left: 'clad', right: 'clad' },
   annex: null,
   house: null,
+  openingColor: null,
+  slatColor: null,
 };
 
 const OPPOSITE: Record<Wall, Wall> = { front: 'back', back: 'front', left: 'right', right: 'left' };
@@ -345,6 +349,11 @@ export const useStore = create<Store>()((set, get) => ({
       ? config.addons.filter((a) => a !== id)
       : [...config.addons, id];
     set({ config: { ...config, addons } });
+  },
+
+  setAccentColor(field, id) {
+    const { config } = get();
+    set({ config: { ...config, [field]: id === config.wallColor ? null : id } });
   },
 
   applyPreset(id) {

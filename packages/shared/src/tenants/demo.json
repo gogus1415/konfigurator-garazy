@@ -337,6 +337,25 @@
           }
         ],
         "sill": 1.1
+      },
+      {
+        "id": "okno-pionowe",
+        "type": "window",
+        "name": {
+          "pl": "Okno pionowe",
+          "de": "Hochformatfenster"
+        },
+        "sill": 0.7,
+        "sizes": [
+          {
+            "width": 0.5,
+            "height": 1.4
+          },
+          {
+            "width": 0.6,
+            "height": 1.4
+          }
+        ]
       }
     ],
     "openingLimits": {
@@ -546,7 +565,9 @@
             "right": "clad"
           },
           "annex": null,
-          "house": null
+          "house": null,
+          "openingColor": null,
+          "slatColor": null
         }
       },
       {
@@ -596,11 +617,20 @@
             {
               "id": "o3",
               "type": "window",
-              "model": "okno",
+              "model": "okno-pionowe",
               "wall": "right",
-              "x": 0,
-              "width": 1.2,
-              "height": 0.8
+              "x": -1.0,
+              "width": 0.5,
+              "height": 1.4
+            },
+            {
+              "id": "o4",
+              "type": "window",
+              "model": "okno-pionowe",
+              "wall": "right",
+              "x": 1.0,
+              "width": 0.5,
+              "height": 1.4
             }
           ],
           "addons": [],
@@ -611,7 +641,9 @@
             "right": "clad"
           },
           "annex": null,
-          "house": null
+          "house": null,
+          "openingColor": "ral-7016",
+          "slatColor": null
         }
       },
       {
@@ -645,36 +677,45 @@
               "type": "gate",
               "model": "brama-segmentowa",
               "wall": "front",
-              "x": -0.9,
+              "x": 0.4,
               "width": 4.0,
               "height": 2.25
             },
             {
               "id": "o2",
               "type": "window",
-              "model": "okno",
+              "model": "okno-pionowe",
               "wall": "front",
-              "x": 2.45,
-              "width": 1.0,
-              "height": 0.6
+              "x": -2.6,
+              "width": 0.5,
+              "height": 1.4
             },
             {
               "id": "o3",
               "type": "window",
-              "model": "okno",
-              "wall": "left",
-              "x": 0,
-              "width": 1.2,
-              "height": 0.8
+              "model": "okno-pionowe",
+              "wall": "front",
+              "x": 3.0,
+              "width": 0.5,
+              "height": 1.4
             },
             {
               "id": "o4",
               "type": "door",
               "model": "drzwi",
-              "wall": "right",
+              "wall": "left",
               "x": 1.6,
               "width": 0.9,
               "height": 1.9
+            },
+            {
+              "id": "o5",
+              "type": "window",
+              "model": "okno-pionowe",
+              "wall": "left",
+              "x": 0.4,
+              "width": 0.5,
+              "height": 1.4
             }
           ],
           "addons": ["rynny"],
@@ -685,7 +726,9 @@
             "right": "clad"
           },
           "annex": null,
-          "house": null
+          "house": null,
+          "openingColor": "ral-7016",
+          "slatColor": null
         }
       },
       {
@@ -709,15 +752,15 @@
             "slope": "back"
           },
           "wallCladding": "t7-poziom",
-          "roofCladding": "dach-dachowka",
-          "wallColor": "ral-8017",
-          "roofColor": "ral-8017",
-          "trimColor": "ral-8017",
+          "roofCladding": "dach-trapez",
+          "wallColor": "ral-9010",
+          "roofColor": "ral-7016",
+          "trimColor": "ral-7016",
           "openings": [
             {
               "id": "o1",
               "type": "gate",
-              "model": "brama-uchylna",
+              "model": "brama-dwuskrzydlowa",
               "wall": "front",
               "x": 0,
               "width": 3.0,
@@ -733,9 +776,75 @@
           },
           "annex": {
             "side": "right",
-            "width": 2,
+            "width": 2.5,
             "front": "open",
             "back": "open",
+            "outer": "open"
+          },
+          "house": null,
+          "openingColor": "ral-7016",
+          "slatColor": null
+        }
+      },
+      {
+        "id": "garaz-wiata-tyl",
+        "product": "garage",
+        "name": {
+          "pl": "Garaż z wiatą zamkniętą z tyłu",
+          "de": "Garage mit hinten geschlossenem Seitendach"
+        },
+        "description": {
+          "pl": "Dach jednospadowy nad garażem i wiatą.",
+          "de": "Pultdach über Garage und Seitendach."
+        },
+        "config": {
+          "product": "garage",
+          "width": 3.5,
+          "length": 5.5,
+          "height": 2.4,
+          "roof": {
+            "type": "mono",
+            "slope": "right"
+          },
+          "wallCladding": "t7-poziom",
+          "roofCladding": "dach-trapez",
+          "wallColor": "ral-9010",
+          "roofColor": "ral-7016",
+          "trimColor": "ral-7016",
+          "openingColor": "ral-7016",
+          "slatColor": null,
+          "openings": [
+            {
+              "id": "o1",
+              "type": "gate",
+              "model": "brama-dwuskrzydlowa",
+              "wall": "front",
+              "x": 0,
+              "width": 3.0,
+              "height": 2.0
+            },
+            {
+              "id": "o2",
+              "type": "window",
+              "model": "okno",
+              "wall": "right",
+              "x": 0,
+              "width": 1.2,
+              "height": 0.8
+            }
+          ],
+          "addons": ["rynny"],
+          "walls": {
+            "front": "clad",
+            "back": "clad",
+            "left": "clad",
+            "right": "clad"
+          },
+          "annex": {
+            "side": "right",
+            "width": 3,
+            "front": "open",
+            "back": "clad",
             "outer": "open"
           },
           "house": null
@@ -763,7 +872,7 @@
           },
           "wallCladding": "t7-poziom",
           "roofCladding": "dach-trapez",
-          "wallColor": "ral-7016",
+          "wallColor": "ral-9006",
           "roofColor": "ral-7016",
           "trimColor": "ral-7016",
           "openings": [
@@ -791,7 +900,9 @@
             "back": "clad",
             "outer": "slats"
           },
-          "house": null
+          "house": null,
+          "slatColor": "ral-7016",
+          "openingColor": null
         }
       },
       {
@@ -828,7 +939,9 @@
             "right": "open"
           },
           "annex": null,
-          "house": null
+          "house": null,
+          "openingColor": null,
+          "slatColor": null
         }
       },
       {
@@ -865,7 +978,9 @@
             "right": "open"
           },
           "annex": null,
-          "house": null
+          "house": null,
+          "openingColor": null,
+          "slatColor": null
         }
       },
       {
@@ -902,7 +1017,9 @@
             "right": "open"
           },
           "annex": null,
-          "house": "left"
+          "house": "left",
+          "openingColor": null,
+          "slatColor": null
         }
       },
       {
@@ -927,7 +1044,7 @@
           },
           "wallCladding": "t7-poziom",
           "roofCladding": "dach-trapez",
-          "wallColor": "ral-7016",
+          "wallColor": "ral-9006",
           "roofColor": "ral-7016",
           "trimColor": "ral-7016",
           "openings": [
@@ -949,7 +1066,9 @@
             "right": "slats"
           },
           "annex": null,
-          "house": null
+          "house": null,
+          "slatColor": "ral-7016",
+          "openingColor": null
         }
       },
       {
@@ -986,7 +1105,9 @@
             "right": "slats"
           },
           "annex": null,
-          "house": null
+          "house": null,
+          "openingColor": null,
+          "slatColor": null
         }
       },
       {
@@ -1023,7 +1144,9 @@
             "right": "open"
           },
           "annex": null,
-          "house": null
+          "house": null,
+          "openingColor": null,
+          "slatColor": null
         }
       }
     ]

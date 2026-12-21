@@ -41,3 +41,4 @@ Format: data – decyzja – powód.
 - 2026-12-21 – Słupy pośrednie tylko na ścianach bocznych (lewa/prawa), przód i tył przęsłują belką. – Wjazd do wiaty nie może być zablokowany słupem.
 - 2026-12-21 – Ściana domu jest tylko kontekstem w widoku 3D (`context: false` w AR i na zdjęciu działki); od strony domu brak słupów i okapu, dach opada od domu. – Na zdjęciu i w AR prawdziwy dom już jest.
 - 2026-12-21 – Wzorce ze strony producenta (zdjęcia) służą tylko jako odniesienie do testów proporcji i detali; w repo nie ma ich zdjęć, nazw ani logo. – Zasada ze specyfikacji: żadnych materiałów prawdziwych firm.
+- 2026-12-21 – Po porównaniu ze zdjęciami: osobne pola `openingColor` (bramy i drzwi) i `slatColor` (lamele), `null` = kolor ścian; lamele 120 mm ze szczeliną 60 mm; podest z drewnianym cokołem na obwodzie; nowy model okna „Okno pionowe”; ściany wiaty pomalowane z obu stron. – U producentów grafitowe bramy przy białych ścianach i dwukolorowe kojce to standard.

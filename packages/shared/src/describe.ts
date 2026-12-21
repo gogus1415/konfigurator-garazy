@@ -100,6 +100,12 @@ export function describeConfig(config: GarageConfig, catalog: Catalog, lang: Lan
       items: [
         `${t(lang, 'summary.roof')}: ${colorName(config.roofColor)}`,
         `${t(lang, 'walls.trimColor')}: ${colorName(config.trimColor)}`,
+        ...(config.openingColor && config.openingColor !== config.wallColor
+          ? [`${t(lang, 'walls.openingColor')}: ${colorName(config.openingColor)}`]
+          : []),
+        ...(config.slatColor && config.slatColor !== config.wallColor
+          ? [`${t(lang, 'walls.slatColor')}: ${colorName(config.slatColor)}`]
+          : []),
       ],
     },
     {

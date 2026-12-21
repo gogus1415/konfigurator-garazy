@@ -20,7 +20,8 @@
     "brama-dwuskrzydlowa": 1150,
     "brama-segmentowa": 4900,
     "drzwi": 690,
-    "okno": 420
+    "okno": 420,
+    "okno-pionowe": 520
   },
   "openingExtraPerM2": 180,
   "slatsPerM2": 85,
