@@ -80,26 +80,69 @@ export function price(
     unit: 'm²',
     unitPrice: priceList.framePerM2,
   });
-  add({
-    key: 'walls',
-    category: 'cladding',
-    label: `Ściany: ${name(catalog.claddings, config.wallCladding)}, ${name(catalog.colors, config.wallColor)}`,
-    quantity: m.wallAreaNet,
-    unit: 'm²',
-    unitPrice:
-      (priceList.wallPerM2[config.wallCladding] ?? 0) +
-      priceList.finishPerM2[finishOf(config.wallColor)],
-  });
+  if (m.annexFootprint > 0) {
+    add({
+      key: 'annex',
+      category: 'frame',
+      label: 'Konstrukcja wiaty bocznej',
+      quantity: m.annexFootprint,
+      unit: 'm²',
+      unitPrice: priceList.annexFramePerM2,
+    });
+  }
+  if (m.posts > 0) {
+    add({
+      key: 'posts',
+      category: 'frame',
+      label: 'Słupy wolnostojące',
+      quantity: m.posts,
+      unit: 'szt.',
+      unitPrice: priceList.postEach,
+    });
+  }
+  const wallSheet = m.wallAreaNet + m.annexCladArea;
+  if (wallSheet > 0) {
+    add({
+      key: 'walls',
+      category: 'cladding',
+      label: `Ściany: ${name(catalog.claddings, config.wallCladding)}, ${name(catalog.colors, config.wallColor)}`,
+      quantity: wallSheet,
+      unit: 'm²',
+      unitPrice:
+        (priceList.wallPerM2[config.wallCladding] ?? 0) +
+        priceList.finishPerM2[finishOf(config.wallColor)],
+    });
+  }
+  if (m.slatsArea > 0) {
+    add({
+      key: 'slats',
+      category: 'cladding',
+      label: `Lamele: ${name(catalog.colors, config.wallColor)}`,
+      quantity: m.slatsArea,
+      unit: 'm²',
+      unitPrice: priceList.slatsPerM2 + priceList.finishPerM2[finishOf(config.wallColor)],
+    });
+  }
   add({
     key: 'roof',
     category: 'cladding',
     label: `Dach: ${name(catalog.claddings, config.roofCladding)}, ${name(catalog.colors, config.roofColor)}`,
-    quantity: m.roofArea,
+    quantity: m.roofArea + m.annexRoofArea,
     unit: 'm²',
     unitPrice:
       (priceList.roofPerM2[config.roofCladding] ?? 0) +
       priceList.finishPerM2[finishOf(config.roofColor)],
   });
+  if (config.roof.type === 'flat') {
+    add({
+      key: 'parapet',
+      category: 'cladding',
+      label: 'Attyka z obróbką',
+      quantity: m.perimeter,
+      unit: 'm',
+      unitPrice: priceList.parapetPerMetre,
+    });
+  }
 
   for (const o of config.openings) {
     const model = catalog.openings.find((x) => x.id === o.model);
@@ -211,19 +254,37 @@ export function billOfMaterials(config: GarageConfig, catalog: Catalog): BomLine
     {
       key: 'wall-sheet',
       label: 'Blacha ścian',
-      quantity: r2(m.wallAreaNet * 1.08),
+      quantity: r2((m.wallAreaNet + m.annexCladArea) * 1.08),
       unit: 'm²',
       estimate: true,
     },
     {
       key: 'roof-sheet',
       label: 'Blacha dachu',
-      quantity: r2(m.roofArea * 1.1),
+      quantity: r2((m.roofArea + m.annexRoofArea) * 1.1),
       unit: 'm²',
       estimate: true,
     },
     { key: 'trims', label: 'Obróbki i narożniki', quantity: r2(trims), unit: 'm', estimate: true },
   ];
+  if (m.slatsArea > 0) {
+    bom.push({
+      key: 'slats',
+      label: 'Lamele 100 mm (rozstaw 45 mm)',
+      quantity: r2((m.slatsArea / 0.145) * 1.05),
+      unit: 'm',
+      estimate: true,
+    });
+  }
+  if (m.posts > 0) {
+    bom.push({
+      key: 'posts',
+      label: 'Słupy 80×80',
+      quantity: m.posts,
+      unit: 'szt.',
+      estimate: true,
+    });
+  }
   if (gutters) {
     bom.push({
       key: 'gutters',

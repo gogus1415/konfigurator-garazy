@@ -25,7 +25,30 @@ export function describeConfig(config: GarageConfig, catalog: Catalog, lang: Lan
   const roofType =
     config.roof.type === 'gable'
       ? t(lang, 'roof.gable')
-      : `${t(lang, 'roof.mono')}, ${t(lang, `roof.slope.${config.roof.slope}`).toLowerCase()}`;
+      : config.roof.type === 'flat'
+        ? t(lang, 'roof.flat')
+        : `${t(lang, 'roof.mono')}, ${t(lang, `roof.slope.${config.roof.slope}`).toLowerCase()}`;
+
+  const walls = (['front', 'back', 'left', 'right'] as const)
+    .filter((w) => config.house !== w)
+    .map((w) => `${t(lang, `wall.${w}`)}: ${t(lang, `infill.${config.walls[w]}`).toLowerCase()}`);
+  const anyNonClad = walls.length < 4 || Object.values(config.walls).some((v) => v !== 'clad');
+  const setup: string[] = [];
+  if (config.house)
+    setup.push(t(lang, 'house.summary', { wall: t(lang, `wall.${config.house}`).toLowerCase() }));
+  if (config.annex) {
+    const a = config.annex;
+    setup.push(
+      `${t(lang, 'annex.summary', {
+        side: t(lang, `annex.${a.side}`).toLowerCase(),
+        width: f(a.width),
+      })} (${[
+        `${t(lang, 'annex.front').toLowerCase()}: ${t(lang, `infill.${a.front}`).toLowerCase()}`,
+        `${t(lang, 'annex.back').toLowerCase()}: ${t(lang, `infill.${a.back}`).toLowerCase()}`,
+        `${t(lang, 'annex.outer').toLowerCase()}: ${t(lang, `infill.${a.outer}`).toLowerCase()}`,
+      ].join(', ')})`,
+    );
+  }
 
   const openings = config.openings.map((o) => {
     const model = catalog.openings.find((x) => x.id === o.model);
@@ -42,13 +65,19 @@ export function describeConfig(config: GarageConfig, catalog: Catalog, lang: Lan
 
   return [
     {
+      key: 'product',
+      label: t(lang, 'summary.product'),
+      value: t(lang, `product.${config.product}`),
+      ...(setup.length ? { items: setup } : {}),
+    },
+    {
       key: 'dimensions',
       label: t(lang, 'summary.dimensions'),
       value: `${f(config.width)} × ${f(config.length)} m, ${t(lang, 'dim.height').toLowerCase()} ${f(
         config.height,
       )} m`,
       items: [
-        `${t(lang, 'dim.area')}: ${f(m.footprint)} m²`,
+        `${t(lang, 'dim.area')}: ${f(m.footprint + m.annexFootprint)} m²`,
         `${t(lang, 'dim.ridge')}: ${f(m.ridgeHeight)} m`,
       ],
     },
@@ -62,6 +91,7 @@ export function describeConfig(config: GarageConfig, catalog: Catalog, lang: Lan
       key: 'walls',
       label: t(lang, 'summary.walls'),
       value: name(catalog.claddings, config.wallCladding),
+      ...(anyNonClad ? { items: walls } : {}),
     },
     {
       key: 'colors',
@@ -91,5 +121,6 @@ export function describeConfig(config: GarageConfig, catalog: Catalog, lang: Lan
 /** One-line description, e.g. "3,50 × 5,50 m · 19,25 m²". */
 export function shortDescription(config: GarageConfig, lang: Lang): string {
   const f = (v: number) => formatNumber(lang, v);
-  return `${f(config.width)} × ${f(config.length)} m · ${f(config.width * config.length)} m²`;
+  const w = config.width + (config.annex?.width ?? 0);
+  return `${f(w)} × ${f(config.length)} m · ${f(w * config.length)} m²`;
 }

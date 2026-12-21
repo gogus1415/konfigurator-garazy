@@ -1,4 +1,4 @@
-import { garageConfigSchema, type GarageConfig } from './schemas.js';
+import { garageConfigSchema, type GarageConfig, type WallInfill } from './schemas.js';
 
 /**
  * Compact, URL-safe encoding of a configuration. Lengths are stored in
@@ -8,6 +8,12 @@ const TYPE_CODES = { gate: 'g', door: 'd', window: 'w' } as const;
 const WALL_CODES = { front: 'f', back: 'b', left: 'l', right: 'r' } as const;
 const invert = <T extends Record<string, string>>(o: T) =>
   Object.fromEntries(Object.entries(o).map(([k, v]) => [v, k])) as Record<string, keyof T>;
+const INFILL_CODES = { clad: 'c', open: 'o', slats: 's' } as const;
+const PRODUCT_CODES = { garage: 'g', carport: 'c', kennel: 'k', shelter: 's' } as const;
+const ROOF_CODES = { gable: 'g', mono: 'm', flat: 'f' } as const;
+const INFILL_FROM = invert(INFILL_CODES);
+const PRODUCT_FROM = invert(PRODUCT_CODES);
+const ROOF_FROM = invert(ROOF_CODES);
 const TYPE_FROM = invert(TYPE_CODES);
 const WALL_FROM = invert(WALL_CODES);
 
@@ -32,7 +38,7 @@ export function encodeConfig(c: GarageConfig): string {
     cm(c.width),
     cm(c.length),
     cm(c.height),
-    c.roof.type === 'gable' ? 'g' : 'm',
+    ROOF_CODES[c.roof.type],
     c.roof.slope[0],
     c.wallCladding,
     c.roofCladding,
@@ -48,6 +54,17 @@ export function encodeConfig(c: GarageConfig): string {
       cm(o.height),
     ]),
     c.addons,
+    // Fields added after the first release; older codes simply omit them.
+    PRODUCT_CODES[c.product],
+    (['front', 'back', 'left', 'right'] as const).map((w) => INFILL_CODES[c.walls[w]]).join(''),
+    c.annex
+      ? [
+          c.annex.side[0],
+          cm(c.annex.width),
+          INFILL_CODES[c.annex.front] + INFILL_CODES[c.annex.back] + INFILL_CODES[c.annex.outer],
+        ]
+      : 0,
+    c.house ? WALL_CODES[c.house] : 0,
   ];
   return '1' + toBase64Url(JSON.stringify(payload));
 }
@@ -58,6 +75,34 @@ const SLOPES: Record<string, GarageConfig['roof']['slope']> = {
   l: 'left',
   r: 'right',
 };
+
+function infillAt(s: unknown, i: number): WallInfill | undefined {
+  return typeof s === 'string' ? INFILL_FROM[s[i] ?? ''] : undefined;
+}
+
+function decodeExtras(p: unknown[]) {
+  const walls = p[13];
+  const annex = p[14] as unknown[] | 0;
+  return {
+    product: PRODUCT_FROM[p[12] as string],
+    walls: {
+      front: infillAt(walls, 0),
+      back: infillAt(walls, 1),
+      left: infillAt(walls, 2),
+      right: infillAt(walls, 3),
+    },
+    annex: Array.isArray(annex)
+      ? {
+          side: annex[0] === 'l' ? 'left' : 'right',
+          width: (annex[1] as number) / 100,
+          front: infillAt(annex[2], 0),
+          back: infillAt(annex[2], 1),
+          outer: infillAt(annex[2], 2),
+        }
+      : null,
+    house: p[15] ? WALL_FROM[p[15] as string] : null,
+  };
+}
 
 /** Decode a configuration code; returns null for malformed or invalid input. */
 export function decodeConfig(code: string): GarageConfig | null {
@@ -78,7 +123,7 @@ export function decodeConfig(code: string): GarageConfig | null {
       width: (p[0] as number) / 100,
       length: (p[1] as number) / 100,
       height: (p[2] as number) / 100,
-      roof: { type: p[3] === 'g' ? 'gable' : 'mono', slope: SLOPES[p[4] as string] },
+      roof: { type: ROOF_FROM[p[3] as string] ?? 'mono', slope: SLOPES[p[4] as string] },
       wallCladding: p[5],
       roofCladding: p[6],
       wallColor: p[7],
@@ -86,6 +131,7 @@ export function decodeConfig(code: string): GarageConfig | null {
       trimColor: p[9],
       openings,
       addons: p[11],
+      ...(p.length > 12 ? decodeExtras(p) : {}),
     };
     const parsed = garageConfigSchema.safeParse(candidate);
     return parsed.success ? parsed.data : null;

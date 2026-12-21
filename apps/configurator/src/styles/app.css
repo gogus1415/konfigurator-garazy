@@ -476,6 +476,10 @@ button {
   grid-template-columns: 1fr 1fr;
 }
 
+.options--3 {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
 .option {
   position: relative;
   display: flex;
@@ -1451,4 +1455,33 @@ button {
     justify-items: center;
     text-align: center;
   }
+}
+
+/* Vertical rhythm inside a section */
+.stack {
+  display: grid;
+  gap: 12px;
+}
+
+.stack > .notice {
+  margin: 0;
+}
+
+.field-label {
+  margin: 4px 0 -4px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Per-wall infill rows */
+.infill-row {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.infill-row__label {
+  font-size: 14px;
+  color: var(--c-text-muted);
 }

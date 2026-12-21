@@ -8,6 +8,7 @@ test('inquiry from the configurator appears in the producer panel', async ({ pag
 
   await page.goto('/?tenant=demo');
   await expect(page.getByTestId('summary-bar')).toBeVisible();
+  await page.getByTestId('tab-dimensions').click();
   await page.getByRole('button', { name: 'Zwiększ: Szerokość' }).click();
   await expect(page.getByTestId('summary-bar')).toContainText('3,75 × 5,50 m');
   await page.getByTestId('tab-summary').click();

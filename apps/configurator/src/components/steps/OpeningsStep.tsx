@@ -1,9 +1,10 @@
-import { AlertCircle, Plus, Trash2 } from 'lucide-react';
+import { AlertCircle, Info, Plus, Trash2 } from 'lucide-react';
 import {
   formatNumber,
   openingLabel,
   wallLength,
   WALLS,
+  wallAccepts,
   type Opening,
   type OpeningType,
 } from '@garage/shared';
@@ -114,7 +115,9 @@ function OpeningCard({ opening }: { opening: Opening }) {
         <Segmented
           label={t('openings.wall')}
           value={opening.wall}
-          options={WALLS.map((w) => ({ value: w, label: t(`wall.${w}`) }))}
+          options={WALLS.filter(
+            (w) => w === opening.wall || wallAccepts(config, w, opening.type),
+          ).map((w) => ({ value: w, label: t(`wall.${w}`) }))}
           onChange={(wall) => updateOpening(opening.id, { wall })}
         />
       </div>
@@ -164,57 +167,71 @@ export function OpeningsStep() {
   const add = (type: OpeningType) => {
     if (!addOpening(type)) showToast(t('openings.noRoom'));
   };
-  const hasType = (type: OpeningType) => catalog.openings.some((m) => m.type === type);
+  const config = useStore((s) => s.config);
+  const hasType = (type: OpeningType) =>
+    catalog.openings.some((m) => m.type === type) &&
+    WALLS.some((w) => wallAccepts(config, w, type));
+  const none = !hasType('gate') && !hasType('door') && !hasType('window');
 
   return (
     <>
       <h2 className="step-title">{t('step.openings')}</h2>
       <p className="step-lead">{t('openings.dragHint')}</p>
 
-      <section className="section">
-        <h3 className="section-title">
-          {t('openings.gates')}
-          <small>{t('openings.limitGates', { max: catalog.openingLimits.maxGates })}</small>
-        </h3>
-        {gates.map((o) => (
-          <OpeningCard key={o.id} opening={o} />
-        ))}
-        <button
-          type="button"
-          className="btn btn--small"
-          onClick={() => add('gate')}
-          disabled={gates.length >= catalog.openingLimits.maxGates}
-        >
-          <Plus {...ICON} aria-hidden />
-          {t('openings.addGate')}
-        </button>
-      </section>
-
-      <section className="section">
-        <h3 className="section-title">{t('openings.doorsWindows')}</h3>
-        {others.length === 0 && (
-          <p className="hint" style={{ marginTop: 0, marginBottom: 12 }}>
-            {t('openings.empty')}
-          </p>
-        )}
-        {others.map((o) => (
-          <OpeningCard key={o.id} opening={o} />
-        ))}
-        <div className="btn-row">
-          {hasType('door') && (
-            <button type="button" className="btn btn--small" onClick={() => add('door')}>
-              <Plus {...ICON} aria-hidden />
-              {t('openings.addDoor')}
-            </button>
-          )}
-          {hasType('window') && (
-            <button type="button" className="btn btn--small" onClick={() => add('window')}>
-              <Plus {...ICON} aria-hidden />
-              {t('openings.addWindow')}
-            </button>
-          )}
+      {none && openings.length === 0 && (
+        <div className="notice">
+          <Info {...ICON} aria-hidden />
+          <p>{t('openings.noWalls')}</p>
         </div>
-      </section>
+      )}
+      {(hasType('gate') || gates.length > 0) && (
+        <section className="section">
+          <h3 className="section-title">
+            {t('openings.gates')}
+            <small>{t('openings.limitGates', { max: catalog.openingLimits.maxGates })}</small>
+          </h3>
+          {gates.map((o) => (
+            <OpeningCard key={o.id} opening={o} />
+          ))}
+          <button
+            type="button"
+            className="btn btn--small"
+            onClick={() => add('gate')}
+            disabled={gates.length >= catalog.openingLimits.maxGates}
+          >
+            <Plus {...ICON} aria-hidden />
+            {t('openings.addGate')}
+          </button>
+        </section>
+      )}
+
+      {(hasType('door') || hasType('window') || others.length > 0) && (
+        <section className="section">
+          <h3 className="section-title">{t('openings.doorsWindows')}</h3>
+          {others.length === 0 && (
+            <p className="hint" style={{ marginTop: 0, marginBottom: 12 }}>
+              {t('openings.empty')}
+            </p>
+          )}
+          {others.map((o) => (
+            <OpeningCard key={o.id} opening={o} />
+          ))}
+          <div className="btn-row">
+            {hasType('door') && (
+              <button type="button" className="btn btn--small" onClick={() => add('door')}>
+                <Plus {...ICON} aria-hidden />
+                {t('openings.addDoor')}
+              </button>
+            )}
+            {hasType('window') && (
+              <button type="button" className="btn btn--small" onClick={() => add('window')}>
+                <Plus {...ICON} aria-hidden />
+                {t('openings.addWindow')}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
       {issues.map((i) => (
         <div key={i.code} className="notice notice--error" role="alert">
           <AlertCircle {...ICON} aria-hidden />

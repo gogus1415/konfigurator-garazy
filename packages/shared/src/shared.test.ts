@@ -36,6 +36,18 @@ describe('demo tenant', () => {
     expect(validateConfig(base, catalog, 'pl')).toEqual([]);
   });
 
+  it('every preset is valid and survives the URL code', () => {
+    expect(catalog.presets.length).toBeGreaterThanOrEqual(8);
+    for (const p of catalog.presets) {
+      const issues = validateConfig(p.config, catalog, 'pl').filter((i) => i.severity !== 'info');
+      expect({ id: p.id, issues }).toEqual({ id: p.id, issues: [] });
+      expect(p.config.product).toBe(p.product);
+      expect(decodeConfig(encodeConfig(p.config))).toEqual(p.config);
+    }
+    const products = new Set(catalog.presets.map((p) => p.product));
+    expect([...products].sort()).toEqual(['carport', 'garage', 'kennel', 'shelter']);
+  });
+
   it('has every required colour', () => {
     const codes = catalog.colors.map((c) => c.code).filter(Boolean);
     for (const ral of ['9010', '9006', '7016', '8017', '8019', '3011', '6005', '5010']) {

@@ -13,12 +13,13 @@ test('loads the demo with the default garage', async ({ page }) => {
   const errors = await ready(page);
   await expect(page.getByTestId('summary-bar')).toContainText('3,50 × 5,50 m');
   await expect(page.getByTestId('summary-bar')).toContainText('19,25 m²');
-  await expect(page.getByRole('heading', { name: 'Wymiary' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Wybierz model', level: 2 })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test('changing a dimension updates summary and URL, and survives reload', async ({ page }) => {
   await ready(page);
+  await page.getByTestId('tab-dimensions').click();
   await page.getByRole('button', { name: 'Zwiększ: Szerokość' }).click();
   await expect(page.getByTestId('summary-bar')).toContainText('3,75 × 5,50 m');
   await expect.poll(() => new URL(page.url()).searchParams.get('c')).toBeTruthy();
@@ -28,7 +29,14 @@ test('changing a dimension updates summary and URL, and survives reload', async 
 
 test('walks through all steps with the Next button', async ({ page }) => {
   await ready(page);
-  for (const title of ['Dach', 'Ściany i kolory', 'Bramy i drzwi', 'Dodatki', 'Podsumowanie']) {
+  for (const title of [
+    'Wymiary',
+    'Dach',
+    'Ściany i kolory',
+    'Bramy i drzwi',
+    'Dodatki',
+    'Podsumowanie',
+  ]) {
     await page.getByTestId('cta-next').click();
     await expect(page.getByRole('heading', { name: title, level: 2 })).toBeVisible();
   }
@@ -61,6 +69,8 @@ test('adds a window and a second gate', async ({ page }) => {
 test('switches language to German', async ({ page }) => {
   await ready(page);
   await page.getByRole('button', { name: 'DE' }).click();
+  await expect(page.getByRole('heading', { name: 'Modell wählen' })).toBeVisible();
+  await page.getByTestId('tab-dimensions').click();
   await expect(page.getByRole('heading', { name: 'Maße' })).toBeVisible();
   await expect(page.getByText('Breite')).toBeVisible();
 });
@@ -105,5 +115,50 @@ test('places the garage on a site photo and attaches it to the summary', async (
   await expect(page.getByTestId('photo-dialog')).toBeHidden({ timeout: 20_000 });
   await page.getByTestId('tab-summary').click();
   await expect(page.getByRole('img', { name: 'Zdjęcie dołączone do zapytania' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('picks a carport attached to the house and moves the house side', async ({ page }) => {
+  const errors = await ready(page);
+  await page.getByRole('radio', { name: 'Wiata', exact: true }).click();
+  await page.getByTestId('preset-wiata-przy-domu').click();
+  await expect(page.getByTestId('preset-wiata-przy-domu')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'Przy ścianie domu' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page
+    .getByRole('radiogroup', { name: 'Strona domu' })
+    .getByRole('radio', { name: 'Prawa' })
+    .click();
+  await page.getByTestId('tab-openings').click();
+  await expect(page.getByText('nie ma ścian z blachy')).toBeVisible();
+  await page.getByTestId('tab-summary').click();
+  await expect(page.getByTestId('spec')).toContainText('Wiata');
+  await expect(page.getByTestId('spec')).toContainText('przy ścianie domu');
+  expect(errors).toEqual([]);
+});
+
+test('builds a kennel and a garage with a side canopy', async ({ page }) => {
+  const errors = await ready(page);
+  await page.getByRole('radio', { name: 'Kojec', exact: true }).click();
+  await page.getByTestId('preset-kojec').click();
+  await expect(page.getByTestId('summary-bar')).toContainText('3,00 × 2,00 m');
+  await page.getByTestId('tab-walls').click();
+  await expect(
+    page.getByRole('radiogroup', { name: 'Ściany: Przód' }).getByRole('radio', { name: 'Lamele' }),
+  ).toHaveAttribute('aria-checked', 'true');
+
+  await page.getByTestId('tab-model').click();
+  await page.getByRole('radio', { name: 'Garaż', exact: true }).click();
+  await page.getByTestId('preset-klasyczny').click();
+  await page.getByTestId('tab-dimensions').click();
+  await page
+    .getByRole('radiogroup', { name: 'Wiata przy garażu' })
+    .getByRole('radio', { name: 'Z lewej' })
+    .click();
+  await expect(page.getByText(/Prześwit pod wiatą: \d/)).toBeVisible();
+  await page.getByTestId('tab-summary').click();
+  await expect(page.getByTestId('spec')).toContainText('wiata');
   expect(errors).toEqual([]);
 });

@@ -17,7 +17,7 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildGarage, type GarageModel } from '@garage/garage-model';
-import type { Catalog, GarageConfig } from '@garage/shared';
+import { planBounds, type Catalog, type GarageConfig } from '@garage/shared';
 import { materials } from '../scene/GarageObject';
 import { contactShadowTexture } from '../scene/textures';
 import type { Pose } from './homography';
@@ -85,10 +85,12 @@ export class PhotoComposer {
     this.model?.dispose();
     if (this.model) this.pivot.remove(this.model.root);
     // The inner frame is invisible from outside; skip it for a lighter render.
-    this.model = buildGarage(config, catalog, { materials, frame: false });
+    this.model = buildGarage(config, catalog, { materials, frame: false, context: false });
     this.pivot.add(this.model.root);
-    this.contact.scale.set((config.width + 0.1) / 0.6, (config.length + 0.1) / 0.6, 1);
-    const r = Math.max(config.width, config.length) / 2 + 3;
+    const b = planBounds(config);
+    this.contact.scale.set((b.maxX - b.minX + 0.1) / 0.6, (b.maxZ - b.minZ + 0.1) / 0.6, 1);
+    this.contact.position.x = (b.minX + b.maxX) / 2;
+    const r = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) / 2 + 3;
     const cam = this.sun.shadow.camera;
     cam.left = -r;
     cam.right = r;

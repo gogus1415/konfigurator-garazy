@@ -1,8 +1,19 @@
 {
   "currency": "PLN",
-  "wallPerM2": { "t7-poziom": 58, "t7-pion": 58, "softline": 79 },
-  "roofPerM2": { "dach-trapez": 62, "dach-dachowka": 84 },
-  "finishPerM2": { "galvanized": 0, "solid": 9, "wood": 26 },
+  "wallPerM2": {
+    "t7-poziom": 58,
+    "t7-pion": 58,
+    "softline": 79
+  },
+  "roofPerM2": {
+    "dach-trapez": 62,
+    "dach-dachowka": 84
+  },
+  "finishPerM2": {
+    "galvanized": 0,
+    "solid": 9,
+    "wood": 26
+  },
   "framePerM2": 95,
   "openings": {
     "brama-uchylna": 1450,
@@ -12,16 +23,43 @@
     "okno": 420
   },
   "openingExtraPerM2": 180,
+  "slatsPerM2": 85,
+  "postEach": 180,
+  "annexFramePerM2": 55,
+  "parapetPerMetre": 70,
   "addons": {
-    "rynny": { "fixed": 120, "perMetre": 68 },
-    "filc": { "perM2": 24 },
-    "kotwy": { "fixed": 90, "perM2": 4 },
-    "swietliki": { "fixed": 160, "perM2": 6 },
-    "wzmocniona": { "perM2": 38 },
-    "automat": { "perGate": 1650 }
+    "rynny": {
+      "fixed": 120,
+      "perMetre": 68
+    },
+    "filc": {
+      "perM2": 24
+    },
+    "kotwy": {
+      "fixed": 90,
+      "perM2": 4
+    },
+    "swietliki": {
+      "fixed": 160,
+      "perM2": 6
+    },
+    "wzmocniona": {
+      "perM2": 38
+    },
+    "automat": {
+      "perGate": 1650
+    },
+    "podloga": {
+      "perM2": 140
+    }
   },
   "markup": 0.18,
-  "transport": { "basePostalCode": "34-600", "freeKm": 30, "perKm": 3.2, "roundTrip": true },
+  "transport": {
+    "basePostalCode": "34-600",
+    "freeKm": 30,
+    "perKm": 3.2,
+    "roundTrip": true
+  },
   "rounding": 10,
   "rangeSpread": 0.08
 }

@@ -7,7 +7,11 @@ import type { Catalog, GarageConfig } from '@garage/shared';
 
 /** Garage at 1:1 scale (metres) for AR; no inner frame (not visible from outside). */
 export function buildExportModel(config: GarageConfig, catalog: Catalog): Object3D {
-  const model = buildGarage(config, catalog, { materials: new MaterialLibrary(), frame: false });
+  const model = buildGarage(config, catalog, {
+    materials: new MaterialLibrary(),
+    frame: false,
+    context: false,
+  });
   model.root.updateMatrixWorld(true);
   return model.root;
 }
