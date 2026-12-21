@@ -19,4 +19,6 @@ pnpm dev:demo        # konfigurator bez API: http://localhost:5173
 pnpm lint && pnpm typecheck && pnpm test && pnpm e2e
 ```
 
+Demo: https://gogus1415.github.io/konfigurator-garazy/
+
 Dokumentacja: [specyfikacja](CLAUDE.md) · [postęp](PROGRESS.md) · [decyzje](DECISIONS.md) · [wdrożenie](docs/WDROZENIE.md) · [nowy producent](docs/NOWY-KLIENT.md) · [osadzanie](docs/OSADZANIE.md) · [API](apps/api/README.md)

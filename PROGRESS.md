@@ -26,6 +26,10 @@ Ostatnia aktualizacja: 2026-12-20
 
 Pomiar FPS na średnim Androidzie i czasu pierwszego renderu na 4G – do wykonania na prawdziwym urządzeniu (patrz „Czeka na Dawida”). Scena używa `frameloop="demand"`: gdy nic się nie zmienia, GPU nie pracuje.
 
+## Demo
+
+Statyczne demo (bez API, zapytania zapisywane w przeglądarce): https://gogus1415.github.io/konfigurator-garazy/ – aktualizowane automatycznie po zielonym CI na `main`.
+
 ## Zrzuty ekranu
 
 `docs/screenshots/` – generowane przez `SCREENSHOTS=1 pnpm e2e` (desktop 1440×900, mobile 390×844).
@@ -43,7 +47,6 @@ Pomiar FPS na średnim Androidzie i czasu pierwszego renderu na 4G – do wykona
 
 ## Czeka na Dawida
 
-- **GitHub Pages dla demo**: repozytorium jest prywatne, a Pages dla prywatnych repo wymaga planu GitHub Pro/Team (albo upublicznienia repo). Gdy będzie dostępne: Settings → Pages → Source: „GitHub Actions”, potem Actions → „Demo (GitHub Pages)” → Run workflow. Adres: `https://gogus1415.github.io/konfigurator-garazy/`. Workflow jest gotowy i zatrzymuje się z czytelnym komunikatem, dopóki Pages nie jest włączone.
 - **Wdrożenie na VPS** (instrukcja krok po kroku: `docs/WDROZENIE.md`): użytkownik `garage-deploy` i katalog `/opt/garage`, plik `/opt/garage/.env` (wzór `infra/env.example`), sekrety GitHub `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`. Do tego czasu workflow „Deploy (VPS)” kończy się komunikatem o brakujących sekretach (to oczekiwane).
 - **Domena i nginx**: wybór domeny (np. subdomena), certyfikat i dodanie bloku `infra/nginx/garage.conf` do istniejącego nginx (ręcznie, CI tego nie robi).
 - **SMTP** do powiadomień e-mail (host, użytkownik, hasło, nadawca) i adres, na który mają przychodzić zapytania demo.
