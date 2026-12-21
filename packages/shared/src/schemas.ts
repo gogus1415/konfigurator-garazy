@@ -282,6 +282,10 @@ export const garageConfigSchema = z.object({
   wallColor: id,
   roofColor: id,
   trimColor: id,
+  /** Gates and doors in a contrasting colour (null = same as walls). */
+  openingColor: id.nullable().default(null),
+  /** Slats (lamellas) in their own colour (null = same as walls). */
+  slatColor: id.nullable().default(null),
   openings: z.array(openingSchema).max(30),
   addons: z.array(id),
   walls: z

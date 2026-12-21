@@ -75,6 +75,8 @@ interface Ctx {
   catalog: Catalog;
   mats: MaterialLibrary;
   wallColor: CatalogColor;
+  openingColor: CatalogColor;
+  slatColor: CatalogColor;
   roofColor: CatalogColor;
   trimColor: CatalogColor;
   addons: Set<string>;
@@ -146,9 +148,11 @@ interface PanelSpec {
   holes: Hole[];
   /** Bottom of the panel (slats start a little above the ground). */
   bottom?: number;
+  /** Inside face in the sheet colour (canopy walls are seen from both sides). */
+  paintedInside?: boolean;
 }
 
-export const SLAT = { height: 0.1, gap: 0.045, thickness: 0.022, start: 0.05 } as const;
+export const SLAT = { height: 0.12, gap: 0.06, thickness: 0.022, start: 0.06 } as const;
 
 /** Interval of s where the concave polyline `top` reaches at least `y`, or null. */
 export function spanAbove(top: [number, number][], y: number): [number, number] | null {
@@ -238,7 +242,7 @@ function buildPanel(ctx: Ctx, spec: PanelSpec): Group {
   g.rotation.y = spec.rotationY;
   const pts = spec.top;
   if (spec.infill === 'slats') {
-    g.add(...slatBoards(pts, spec.holes, ctx.mats.boards(ctx.wallColor), -SLAT.thickness / 2));
+    g.add(...slatBoards(pts, spec.holes, ctx.mats.boards(ctx.slatColor), -SLAT.thickness / 2));
     return g;
   }
   const bottom = spec.bottom ?? 0;
@@ -261,7 +265,10 @@ function buildPanel(ctx: Ctx, spec: PanelSpec): Group {
   outer.name = spec.name.replace('-group', '');
   outer.castShadow = true;
   outer.receiveShadow = true;
-  const inner = new Mesh(flipped(outerGeo), ctx.mats.interior(false));
+  const inner = new Mesh(
+    flipped(outerGeo),
+    spec.paintedInside ? outer.material : ctx.mats.interior(false),
+  );
   inner.position.z = -MODEL.wallInset;
   inner.name = spec.name.replace('-group', '-inner');
   inner.receiveShadow = true;
@@ -429,6 +436,7 @@ function buildStructure(ctx: Ctx): Group {
       g.add(
         buildPanel(ctx, {
           name: `fascia-group:${wall}`,
+          paintedInside: true,
           position: f.position,
           rotationY: f.rotationY,
           top: top.map(([s]) => [s, parapet] as [number, number]),
@@ -507,6 +515,7 @@ function buildAnnex(ctx: Ctx): Group | null {
     g.add(
       buildPanel(ctx, {
         name: `annex-${e.wall}-group`,
+        paintedInside: true,
         position: f.position,
         rotationY: f.rotationY,
         top: pts,
@@ -528,6 +537,7 @@ function buildAnnex(ctx: Ctx): Group | null {
     g.add(
       buildPanel(ctx, {
         name: 'annex-outer-group',
+        paintedInside: true,
         position: [xo, 0, 0],
         rotationY: f.rotationY,
         top: pts,
@@ -997,7 +1007,7 @@ function gateSheet(ctx: Ctx): Material {
   const cladding =
     ctx.catalog.claddings.find((c) => c.id === ctx.config.wallCladding) ??
     ctx.catalog.claddings.find((c) => c.surface === 'wall')!;
-  return ctx.mats.claddingSheet(ctx.wallColor, cladding);
+  return ctx.mats.claddingSheet(ctx.openingColor, cladding);
 }
 
 function buildOpening(ctx: Ctx, o: Opening): Group | null {
@@ -1043,7 +1053,9 @@ function buildOpening(ctx: Ctx, o: Opening): Group | null {
   if (o.type === 'gate') {
     const kind = model?.gateKind ?? 'upAndOver';
     const sheet =
-      kind === 'sectional' ? mats.sheet(ctx.wallColor, 'softline', 'horizontal') : gateSheet(ctx);
+      kind === 'sectional'
+        ? mats.sheet(ctx.openingColor, 'softline', 'horizontal')
+        : gateSheet(ctx);
     if (kind === 'upAndOver') {
       const pivot = new Group();
       pivot.position.set(0, h, z);
@@ -1129,7 +1141,7 @@ function buildOpening(ctx: Ctx, o: Opening): Group | null {
           [0.005 + lw, lh],
         ],
         [],
-        mats.boards(ctx.wallColor),
+        mats.boards(ctx.slatColor),
         0,
       ).filter((m) => m.position.y < lh - 0.02);
       leaf.add(...boards);
@@ -1354,6 +1366,32 @@ function buildFloor(ctx: Ctx): Group {
     m.name = 'deck-plank';
     g.add(m);
   }
+  // Edge boards just outside the walls: the deck reads as a wooden plinth.
+  const ex = config.width / 2 + 0.035;
+  const ez = config.length / 2 + 0.035;
+  const rim: [V3, V3][] = [
+    [
+      [-ex - 0.015, top / 2, ez],
+      [ex + 0.015, top / 2, ez],
+    ],
+    [
+      [-ex - 0.015, top / 2, -ez],
+      [ex + 0.015, top / 2, -ez],
+    ],
+    [
+      [-ex, top / 2, -ez],
+      [-ex, top / 2, ez],
+    ],
+    [
+      [ex, top / 2, -ez],
+      [ex, top / 2, ez],
+    ],
+  ];
+  for (const [a, b] of rim) {
+    const m = beam(a, b, top, wood, 0.03);
+    m.name = 'deck-rim';
+    g.add(m);
+  }
   const sleepers = Math.max(2, Math.ceil((2 * hl) / 1.2) + 1);
   for (let j = 0; j < sleepers; j++) {
     const z = -hl + 0.05 + ((2 * hl - 0.1) * j) / (sleepers - 1);
@@ -1395,6 +1433,8 @@ export function buildGarage(
     catalog,
     mats,
     wallColor: findColor(catalog, config.wallColor),
+    openingColor: findColor(catalog, config.openingColor ?? config.wallColor),
+    slatColor: findColor(catalog, config.slatColor ?? config.wallColor),
     roofColor: findColor(catalog, config.roofColor),
     trimColor: findColor(catalog, config.trimColor),
     addons: addonKinds(config, catalog),

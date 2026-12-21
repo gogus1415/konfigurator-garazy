@@ -65,6 +65,8 @@ export function encodeConfig(c: GarageConfig): string {
         ]
       : 0,
     c.house ? WALL_CODES[c.house] : 0,
+    c.openingColor ?? 0,
+    c.slatColor ?? 0,
   ];
   return '1' + toBase64Url(JSON.stringify(payload));
 }
@@ -101,6 +103,8 @@ function decodeExtras(p: unknown[]) {
         }
       : null,
     house: p[15] ? WALL_FROM[p[15] as string] : null,
+    openingColor: p[16] ? p[16] : null,
+    slatColor: p[17] ? p[17] : null,
   };
 }
 

@@ -270,8 +270,8 @@ export function billOfMaterials(config: GarageConfig, catalog: Catalog): BomLine
   if (m.slatsArea > 0) {
     bom.push({
       key: 'slats',
-      label: 'Lamele 100 mm (rozstaw 45 mm)',
-      quantity: r2((m.slatsArea / 0.145) * 1.05),
+      label: 'Lamele 120 mm (szczelina 60 mm)',
+      quantity: r2((m.slatsArea / 0.18) * 1.05),
       unit: 'm',
       estimate: true,
     });

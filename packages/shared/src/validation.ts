@@ -90,6 +90,8 @@ export function validateConfig(config: GarageConfig, catalog: Catalog, lang: Lan
   known(catalog.colors, config.wallColor, 'unknown.wallColor');
   known(catalog.colors, config.roofColor, 'unknown.roofColor');
   known(catalog.colors, config.trimColor, 'unknown.trimColor');
+  if (config.openingColor) known(catalog.colors, config.openingColor, 'unknown.openingColor');
+  if (config.slatColor) known(catalog.colors, config.slatColor, 'unknown.slatColor');
   for (const a of config.addons) known(catalog.addons, a, 'unknown.addon');
 
   const gates = config.openings.filter((o) => o.type === 'gate');

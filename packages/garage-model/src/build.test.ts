@@ -9,7 +9,7 @@ import {
   type GarageConfig,
   type MonoSlope,
 } from '@garage/shared';
-import { buildGarage, MODEL, POST, spanAbove } from './index.js';
+import { buildGarage, MODEL, POST, SLAT, spanAbove } from './index.js';
 
 const tenant = publicTenantSchema.parse(demo);
 const { catalog } = tenant;
@@ -290,7 +290,16 @@ describe('fixture: modern garage 7×6, white wide panels, graphite trims, shallo
     const gate = c.openings.find((o) => o.type === 'gate')!;
     expect(gate.model).toBe('brama-segmentowa');
     expect(meshes(model.root, 'section-joint').length).toBeGreaterThan(2);
-    expect(meshes(model.root, 'sill')).toHaveLength(2);
+    // Tall narrow windows: two at the gate, one beside the side door.
+    expect(meshes(model.root, 'sill')).toHaveLength(3);
+    // Gate and door in graphite, contrasting with the white walls.
+    const gateGroup = model.openings.get(gate.id)!;
+    const sheets: string[] = [];
+    gateGroup.traverse((o) => {
+      if ((o as Mesh).isMesh) sheets.push(materialOf(o as Mesh).name);
+    });
+    expect(sheets.some((n) => /^sheet:ral-7016:.*:softline/.test(n))).toBe(true);
+
     expect(meshes(model.root, 'gutter')).toHaveLength(2);
   });
 });
@@ -305,8 +314,8 @@ describe('fixture: kennel 3×2, slats on front and one side, wooden floor', () =
     expect(meshes(model.root, 'wall:back')).toHaveLength(1);
     expect(meshes(model.root, 'wall:left')).toHaveLength(1);
     const slats = meshes(model.root, 'slat');
-    // Board 0.10 m + gap 0.045 m from 5 cm above ground up to ~2.2 m.
-    expect(slats.length).toBeGreaterThan(20);
+    // Board 0.12 m + gap 0.06 m from 6 cm above ground up to ~2.2 m.
+    expect(slats.length).toBeGreaterThan(16);
     const b = bounds(slats);
     expect(b.max.x).toBeLessThanOrEqual(c.width / 2 + 0.01);
     expect(b.max.z).toBeLessThanOrEqual(c.length / 2 + 0.02);
@@ -320,7 +329,7 @@ describe('fixture: kennel 3×2, slats on front and one side, wooden floor', () =
       .map((m) => m.getWorldPosition(new Vector3()).y)
       .sort((a, b) => a - b);
     const unique = [...new Set(ys.map((y) => y.toFixed(3)))].map(Number);
-    expect(unique[1]! - unique[0]!).toBeCloseTo(0.145, 3);
+    expect(unique[1]! - unique[0]!).toBeCloseTo(SLAT.height + SLAT.gap, 3);
     expect(unique[unique.length - 1]!).toBeLessThan(c.height + roofRise(c, catalog.roof));
   });
 
@@ -335,6 +344,7 @@ describe('fixture: kennel 3×2, slats on front and one side, wooden floor', () =
     expect(planks.length).toBe(Math.floor((c.width - 0.06 + 0.012) / 0.152));
     expect(bounds(planks).max.y).toBeCloseTo(0.12, 3);
     expect(meshes(model.root, 'deck-block').length).toBeGreaterThanOrEqual(4);
+    expect(meshes(model.root, 'deck-rim')).toHaveLength(4);
   });
 
   it('posts stand where slat walls meet', () => {
@@ -344,7 +354,7 @@ describe('fixture: kennel 3×2, slats on front and one side, wooden floor', () =
   });
 });
 
-describe('fixture: garage 4×6 with a 2×6 side canopy under the extended slope', () => {
+describe('fixture: garage 4×6 with a 2.5×6 side canopy under the extended slope', () => {
   const c = preset('garaz-wiatka');
   const model = buildGarage(c, catalog);
 
@@ -352,13 +362,13 @@ describe('fixture: garage 4×6 with a 2×6 side canopy under the extended slope'
     const sheets = meshes(model.root, 'roof-sheet');
     const b = bounds(sheets);
     expect(b.min.x).toBeCloseTo(-c.width / 2 - MODEL.eaveOverhang, 5);
-    expect(b.max.x).toBeCloseTo(c.width / 2 + 2 + MODEL.eaveOverhang, 5);
+    expect(b.max.x).toBeCloseTo(c.width / 2 + 2.5 + MODEL.eaveOverhang, 5);
     const rise = roofRise(c, catalog.roof);
     const run = c.width / 2;
     const eaveY = (x: number) => c.height + rise * (1 - Math.abs(x) / run);
     // Lowest point of the canopy roof lies on the same plane.
     expect(b.min.y).toBeCloseTo(
-      eaveY(c.width / 2 + 2 + MODEL.eaveOverhang) + MODEL.roofThickness,
+      eaveY(c.width / 2 + 2.5 + MODEL.eaveOverhang) + MODEL.roofThickness,
       4,
     );
   });
@@ -369,10 +379,10 @@ describe('fixture: garage 4×6 with a 2×6 side canopy under the extended slope'
     expect(posts).toHaveLength(3);
     for (const p of posts) {
       const at = p.getWorldPosition(new Vector3());
-      expect(at.x).toBeCloseTo(c.width / 2 + 2 - POST.size / 2, 5);
+      expect(at.x).toBeCloseTo(c.width / 2 + 2.5 - POST.size / 2, 5);
     }
     const clear = Math.min(...posts.map((p) => bounds([p]).max.y));
-    expect(clear).toBeGreaterThan(1.9);
+    expect(clear).toBeGreaterThan(1.8);
   });
 
   it('the garage stays fully clad', () => {

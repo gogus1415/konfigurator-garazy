@@ -41,6 +41,8 @@ const pl = {
   'walls.cladding': 'Pokrycie ścian',
   'walls.color': 'Kolor ścian',
   'walls.trimColor': 'Kolor obróbek i narożników',
+  'walls.openingColor': 'Kolor bram i drzwi',
+  'walls.slatColor': 'Kolor lameli',
   'walls.sameAsWalls': 'Jak ściany',
 
   // Openings
@@ -260,6 +262,8 @@ const de: Record<MessageKey, string> = {
   'walls.cladding': 'Wandverkleidung',
   'walls.color': 'Wandfarbe',
   'walls.trimColor': 'Farbe der Kantenteile',
+  'walls.openingColor': 'Farbe von Toren und Türen',
+  'walls.slatColor': 'Farbe der Lamellen',
   'walls.sameAsWalls': 'Wie Wände',
 
   'openings.gates': 'Tore',
