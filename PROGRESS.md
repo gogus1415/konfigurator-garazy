@@ -46,6 +46,7 @@ Statyczne demo (bez API, zapytania zapisywane w przeglądarce): https://gogus141
 
 ## Do zrobienia w kolejnych krokach
 
+- Po wdrożeniu poprawek układu mobilnego (2026-12-28: boczne przesuwanie strony na wąskich telefonach, układ w poziomie, pola 16 px, cele dotykowe 44 px): ponowne sprawdzenie https://zlozgaraz.pl na telefonie, także panelu po zalogowaniu.
 - Sprawdzenie Scene Viewer na prawdziwym telefonie z Androidem (po wdrożeniu, gdy jest publiczny adres https).
 - Pomiar FPS i czasu pierwszego renderu na prawdziwym telefonie po wdrożeniu.
 - Panel jest po polsku; wersja DE panelu, jeśli pojawi się producent z Niemiec (konfigurator dla klienta jest PL/DE).

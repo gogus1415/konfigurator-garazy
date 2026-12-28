@@ -914,3 +914,17 @@ details summary {
   align-items: center;
   font-weight: 500;
 }
+
+/* Touch screens: 44 px targets, and 16 px fields so iOS Safari does not zoom in on focus. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='color']),
+  select,
+  textarea,
+  textarea.mono {
+    font-size: 16px !important;
+  }
+  .contact__link,
+  .status-select select {
+    min-height: 44px;
+  }
+}
