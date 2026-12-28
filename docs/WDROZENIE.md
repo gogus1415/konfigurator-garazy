@@ -7,6 +7,8 @@ Workflow **nie dotyka** nginx ani innych usług na serwerze. Zmienia tylko katal
 
 ## Jednorazowe przygotowanie serwera (ręcznie, ok. 15 minut)
 
+**Szybciej:** `sudo bash infra/vps-setup.sh` na serwerze wykonuje kroki 1–3, wypisuje wartości sekretów do kroku 4 i polecenie uruchamiające osobną sesję Claude. Nie zmienia nginx ani innych usług. Poniżej to samo ręcznie.
+
 1. **Katalog i użytkownik wdrożeniowy** (zalecany osobny użytkownik w grupie `docker`):
 
    ```bash
@@ -23,7 +25,7 @@ Workflow **nie dotyka** nginx ani innych usług na serwerze. Zmienia tylko katal
    ssh-keyscan -t ed25519 <serwer>          # wynik → sekret VPS_KNOWN_HOSTS
    ```
 
-3. **Plik `/opt/garage/.env`** – skopiuj `infra/env.example` i uzupełnij. Hasło bazy np. z `openssl rand -base64 32`. Plik zostaje tylko na serwerze (`chmod 600`).
+3. **Plik `/opt/garage/.env`** – skopiuj `infra/env.example` i uzupełnij. Hasło bazy z `openssl rand -hex 24` (trafia do adresu `postgres://`, więc bez znaków `/`, `+`, `=`). Plik zostaje tylko na serwerze (`chmod 600`).
 
 4. **Sekrety w GitHub** – Settings → Secrets and variables → Actions:
 
