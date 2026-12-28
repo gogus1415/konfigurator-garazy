@@ -30,11 +30,13 @@ NEW_PASSWORD='…' node dist/cli.js create-user demo biuro@example.pl
 
 ## Endpointy publiczne
 
-| Metoda | Ścieżka                              | Opis                                                     |
-| ------ | ------------------------------------ | -------------------------------------------------------- |
-| GET    | `/api/health`                        | stan + połączenie z bazą                                 |
-| GET    | `/api/public/tenants/:slug`          | motyw, katalog, domyślna konfiguracja (bez cennika)      |
-| POST   | `/api/public/tenants/:slug/estimate` | widełki ceny (tylko gdy tenant je włączył, inaczej null) |
-| POST   | `/api/public/tenants/:slug/configs`  | zapis konfiguracji → krótki kod                          |
-| GET    | `/api/public/configs/:code`          | odczyt konfiguracji z krótkiego kodu                     |
-| POST   | `/api/public/inquiries`              | zapytanie (limit 10/h/IP, honeypot, zdjęcia bez EXIF)    |
+| Metoda | Ścieżka                               | Opis                                                                |
+| ------ | ------------------------------------- | ------------------------------------------------------------------- |
+| GET    | `/api/health`                         | stan + połączenie z bazą                                            |
+| GET    | `/api/public/tenants/:slug`           | motyw, katalog, domyślna konfiguracja (bez cennika)                 |
+| POST   | `/api/public/tenants/:slug/estimate`  | widełki ceny (tylko gdy tenant je włączył, inaczej null)            |
+| POST   | `/api/public/tenants/:slug/configs`   | zapis konfiguracji → krótki kod                                     |
+| GET    | `/api/public/configs/:code`           | odczyt konfiguracji z krótkiego kodu                                |
+| POST   | `/api/public/tenants/:slug/ar-models` | tymczasowy GLB dla Scene Viewer na Androidzie (maks. 8 MB, 60/h/IP) |
+| GET    | `/api/public/ar-models/:name`         | plik GLB, dostępny 24 h                                             |
+| POST   | `/api/public/inquiries`               | zapytanie (limit 10/h/IP, honeypot, zdjęcia bez EXIF)               |

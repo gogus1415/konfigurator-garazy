@@ -1,6 +1,6 @@
 # Postęp prac
 
-Ostatnia aktualizacja: 2026-12-21
+Ostatnia aktualizacja: 2026-12-28
 
 ## Stan kamieni milowych
 
@@ -22,6 +22,7 @@ Ostatnia aktualizacja: 2026-12-21
 | ---------- | ----------------------------------------------------------- | --------------------- |
 | 2026-12-20 | Bundle konfiguratora (JS, gzip)                             | 353 KB (cel < 600 KB) |
 | 2026-12-21 | Bundle konfiguratora po dodaniu typów (JS, gzip)            | 351 KB (cel < 600 KB) |
+| 2026-12-28 | Model GLB domyślnego garażu (Scene Viewer)                  | 242 KB                |
 | 2026-12-20 | CSS gzip                                                    | 4,5 KB                |
 | 2026-12-20 | Tekstury do pobrania                                        | 0 KB (proceduralne)   |
 | 2026-12-20 | Fonty (IBM Plex Sans 400/500/600, latin + latin-ext, woff2) | ok. 120 KB            |
@@ -39,11 +40,11 @@ Statyczne demo (bez API, zapytania zapisywane w przeglądarce): https://gogus141
 ## Znane problemy / do dopracowania
 
 - Animacja bramy segmentowej jest uproszczona (skalowanie kurtyny), wygląda poprawnie z zewnątrz.
-- AR na Androidzie: działa przez WebXR w Chrome (urządzenia z ARCore). Tryb Scene Viewer wymaga publicznego adresu pliku GLB – do dodania endpoint tymczasowego GLB po wdrożeniu na VPS.
+- AR na Androidzie: WebXR, a bez WebXR – Scene Viewer z tymczasowym publicznym plikiem GLB z API. Scene Viewer nie działa w statycznym demo na GitHub Pages (brak API); tam telefon bez WebXR widzi komunikat o braku AR. Do sprawdzenia na prawdziwym telefonie po wdrożeniu.
 
 ## Do zrobienia w kolejnych krokach
 
-- Endpoint tymczasowego GLB dla Android Scene Viewer (po wdrożeniu, gdy jest publiczny adres https).
+- Sprawdzenie Scene Viewer na prawdziwym telefonie z Androidem (po wdrożeniu, gdy jest publiczny adres https).
 - Pomiar FPS i czasu pierwszego renderu na prawdziwym telefonie po wdrożeniu.
 - Panel jest po polsku; wersja DE panelu, jeśli pojawi się producent z Niemiec (konfigurator dla klienta jest PL/DE).
 

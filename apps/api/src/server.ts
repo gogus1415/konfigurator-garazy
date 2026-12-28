@@ -1,6 +1,7 @@
 import { buildApp } from './app';
 import { createDb } from './db/client';
 import { loadEnv } from './env';
+import { purgeArModels } from './lib/ar-models';
 import { createMailer, noopSms } from './lib/notify';
 import { applyRetention } from './routes/panel';
 
@@ -24,5 +25,12 @@ const retention = () =>
     .catch((err: unknown) => app.log.error({ err }, 'retention failed'));
 void retention();
 setInterval(() => void retention(), 6 * 3600_000).unref();
+
+const purgeAr = () =>
+  purgeArModels(env.UPLOAD_DIR).catch((err: unknown) =>
+    app.log.error({ err }, 'AR model cleanup failed'),
+  );
+void purgeAr();
+setInterval(() => void purgeAr(), 3600_000).unref();
 
 await app.listen({ host: env.HOST, port: env.PORT });

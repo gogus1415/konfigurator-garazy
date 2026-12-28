@@ -44,3 +44,29 @@ test('inquiry from the configurator appears in the producer panel', async ({ pag
 
   expect(errors).toEqual([]);
 });
+
+// Android without WebXR: Scene Viewer downloads the model itself, so it needs a public URL.
+test('AR on Android opens Scene Viewer with a downloadable model', async ({ page, request }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'xr', { value: undefined });
+    // Capture the intent:// link instead of leaving the page.
+    HTMLAnchorElement.prototype.click = function () {
+      document.documentElement.dataset.arIntent = this.href;
+    };
+  });
+  await page.goto('/?tenant=demo&ar=1');
+  await page.getByTestId('ar-start').click({ timeout: 40_000 });
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-ar-intent', /^intent:\/\/arvr\.google\.com/);
+  const intent = (await html.getAttribute('data-ar-intent'))!;
+  const params = new URLSearchParams(intent.slice(intent.indexOf('?') + 1, intent.indexOf('#')));
+  expect(params.get('resizable')).toBe('false');
+  const file = params.get('file')!;
+  expect(file).toMatch(/\/api\/public\/ar-models\/[a-f0-9]{32}\.glb$/);
+  const res = await request.get(file);
+  expect(res.headers()['content-type']).toBe('model/gltf-binary');
+  const body = await res.body();
+  expect(body.toString('latin1', 0, 4)).toBe('glTF');
+  // The phone downloads it over mobile data (about 240 KB for the default garage).
+  expect(body.length).toBeLessThan(2 * 1024 * 1024);
+});

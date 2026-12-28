@@ -16,6 +16,8 @@ const envSchema = z.object({
   STATIC_DIR: z.string().optional(),
   /** Max inquiries per IP per hour. */
   INQUIRY_RATE_LIMIT: z.coerce.number().int().min(1).default(10),
+  /** Max temporary AR models per IP per hour (mobile networks share IPs). */
+  AR_MODEL_RATE_LIMIT: z.coerce.number().int().min(1).default(60),
   TRUST_PROXY: bool.default(false),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().default(587),

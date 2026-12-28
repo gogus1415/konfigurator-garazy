@@ -1,10 +1,11 @@
 import { createElement, useEffect, useRef, useState } from 'react';
 import { Download, ScanLine, X } from 'lucide-react';
 import { useStore, useTenant } from '../state/store';
+import { uploadArModel } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { shareLink } from '../lib/url';
 import { ICON } from '../components/controls';
-import { buildExportModel, exportGlb, exportUsdz, isIOS } from './export';
+import { buildExportModel, exportGlb, exportUsdz, isIOS, needsSceneViewer } from './export';
 
 type ModelViewerElement = HTMLElement & { canActivateAR?: boolean; activateAR?: () => void };
 
@@ -14,6 +15,7 @@ export default function ArDialog() {
   const setAr = useStore((s) => s.setAr);
   const { t } = useT();
   const [glbUrl, setGlbUrl] = useState<string | null>(null);
+  const [publicUrl, setPublicUrl] = useState<string | null>(null);
   const [usdzUrl, setUsdzUrl] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [canAr, setCanAr] = useState<boolean | null>(null);
@@ -29,9 +31,12 @@ export default function ArDialog() {
       try {
         await import('@google/model-viewer/dist/model-viewer.min.js');
         const root = buildExportModel(config, tenant.catalog);
-        const glb = URL.createObjectURL(await exportGlb(root));
+        const blob = await exportGlb(root);
+        const glb = URL.createObjectURL(blob);
         urls.push(glb);
+        const remote = (await needsSceneViewer()) ? await uploadArModel(tenant.slug, blob) : null;
         if (!alive) return;
+        setPublicUrl(remote);
         setGlbUrl(glb);
         if (isIOS()) {
           const usdz = URL.createObjectURL(await exportUsdz(root));
@@ -47,7 +52,7 @@ export default function ArDialog() {
       alive = false;
       urls.forEach((u) => URL.revokeObjectURL(u));
     };
-  }, [config, tenant.catalog]);
+  }, [config, tenant.catalog, tenant.slug]);
 
   useEffect(() => {
     const el = viewer.current;
@@ -116,11 +121,12 @@ export default function ArDialog() {
                 'model-viewer',
                 {
                   ref: viewer,
-                  src: glbUrl,
+                  src: publicUrl ?? glbUrl,
                   'ios-src': usdzUrl ?? undefined,
                   alt: tenant.theme.brandName,
                   ar: true,
-                  'ar-modes': 'webxr scene-viewer quick-look',
+                  // Scene Viewer fails silently on blob: URLs, so offer it only with a public one.
+                  'ar-modes': publicUrl ? 'scene-viewer' : 'webxr quick-look',
                   'ar-scale': 'fixed',
                   'ar-placement': 'floor',
                   'camera-controls': true,
