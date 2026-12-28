@@ -1,40 +1,52 @@
 #!/usr/bin/env bash
-# One-time server preparation, run BY HAND on the VPS:  sudo bash vps-setup.sh
-# Safe to run again: existing .env, keys and the cloned repo are kept.
+# Server preparation, run BY HAND on the VPS from a root-owned copy of the repo:
+#   sudo git clone https://github.com/gogus1415/konfigurator-garazy.git /root/garage-setup
+#   sudo bash /root/garage-setup/infra/vps-setup.sh
+# Safe to run again: .env, keys and the working copy are kept; compose.yml and
+# deploy.sh are updated from this copy (the old versions are backed up).
 #
-# Creates only: user garage-deploy, /opt/garage, a deploy key in /root/garage-deploy-key
-# and the working copy in $PROJECT_DIR. Does not touch nginx, the firewall, sshd,
-# other containers or other projects; it only reads their state for the report.
+# Changes only: users garage-deploy and $SESSION_USER, /opt/garage,
+# /etc/sudoers.d/garage-deploy, one word in the existing sshd AllowUsers line.
+# Never installs packages and never touches nginx, other accounts or services.
 set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 DOMAIN=${DOMAIN:-zlozgaraz.pl}
-SESSION_USER=${SESSION_USER:-claude}
-PROJECT_DIR=${PROJECT_DIR:-/home/${SESSION_USER}/projects/blaszaki}
-REPO=https://github.com/gogus1415/konfigurator-garazy.git
+SESSION_USER=${SESSION_USER:-blaszaki}
+PROJECT_DIR=${PROJECT_DIR:-/home/${SESSION_USER}/konfigurator-garazy}
+GH_REPO=gogus1415/konfigurator-garazy
 DEPLOY_USER=garage-deploy
 APP_DIR=/opt/garage
 KEY_DIR=/root/garage-deploy-key
+BACKUP_DIR=/root/garage-setup-backup
+SUDOERS=/etc/sudoers.d/garage-deploy
+SRC=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+STAMP=$(date +%Y%m%d-%H%M%S)
 
 ok() { printf '  OK     %s\n' "$*"; }
 warn() { printf '  UWAGA  %s\n' "$*"; }
 die() { printf '  STOP   %s\n' "$*" >&2; exit 1; }
 
-echo "== 1/5 Sprawdzenie serwera (tylko odczyt)"
+echo "== 1/6 Sprawdzenie serwera (tylko odczyt)"
 [ "$(id -u)" = 0 ] || die "Uruchom przez sudo: sudo bash $0"
-id "$SESSION_USER" >/dev/null 2>&1 || die "Nie ma użytkownika $SESSION_USER. Podaj właściwego: sudo SESSION_USER=nazwa bash $0"
-for cmd in git tmux curl openssl ssh-keygen adduser ss; do
-  command -v "$cmd" >/dev/null || die "Brakuje programu: $cmd. Zainstaluj go (apt install) i uruchom skrypt ponownie."
+case "$SESSION_USER" in claude | dawid | root | "$DEPLOY_USER") die "SESSION_USER=$SESSION_USER: sesja blaszaków ma mieć własne konto." ;; esac
+missing=''
+for cmd in git openssl ssh-keygen adduser ss sudo visudo sshd flock curl; do
+  command -v "$cmd" >/dev/null || missing="$missing $cmd"
 done
-command -v docker >/dev/null || die "Brakuje Dockera. Nie instaluję go sam, bo na serwerze działają inne usługi."
-docker info >/dev/null 2>&1 || die "Docker jest zainstalowany, ale nie odpowiada."
-docker compose version >/dev/null 2>&1 || die "Brakuje wtyczki docker compose."
-ok "Docker i docker compose"
+[ -z "$missing" ] || die "Brakuje programów:$missing. Zainstaluj: sudo apt install git curl openssl openssh-client adduser iproute2 sudo util-linux"
+# Files installed for root must not come from a place another user can write to.
+for f in "$SRC" "$SRC/vps-setup.sh" "$SRC/deploy.sh" "$SRC/compose.yml"; do
+  [ -e "$f" ] || die "Brakuje $f. Uruchom skrypt z pełnej kopii repo."
+  if [ "$(stat -c %u "$f")" != 0 ] || [ -n "$(find "$f" -maxdepth 0 -perm /022)" ]; then
+    die "$f musi należeć do roota i nie być zapisywalny dla innych. Sklonuj repo przez sudo do /root/garage-setup."
+  fi
+done
 
 ram_mb=$(awk '/^MemAvailable:/ {print int($2/1024)}' /proc/meminfo)
 disk_mb=$(df -Pm /opt | awk 'NR==2 {print $4}')
 if [ "$ram_mb" -lt 700 ]; then warn "Wolny RAM: ${ram_mb} MB, to mało"; else ok "Wolny RAM: ${ram_mb} MB"; fi
-[ "$disk_mb" -ge 3000 ] || die "Wolne miejsce: ${disk_mb} MB, potrzeba co najmniej 3000 MB."
-ok "Wolne miejsce: ${disk_mb} MB"
+if [ "$disk_mb" -lt 3000 ]; then warn "Wolne miejsce: ${disk_mb} MB, potrzeba ok. 3000 MB"; else ok "Wolne miejsce: ${disk_mb} MB"; fi
 
 ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n1 || true)
 case "$ip" in
@@ -45,19 +57,45 @@ case "$ip" in
   *) ok "IPv4 serwera: $ip" ;;
 esac
 
-ssh_port=$( (sshd -T 2>/dev/null || /usr/sbin/sshd -T 2>/dev/null || true) | awk '$1 == "port" {print $2; exit}')
-ssh_port=${ssh_port:-22}
+sshd -t || die "Obecna konfiguracja sshd ma błąd. Nic nie zmieniam."
+sshd_users() { sshd -T | awk '$1 == "allowusers" {for (i = 2; i <= NF; i++) print $i}' | sort -u; }
+ssh_port=$(sshd -T | awk '$1 == "port" && !p {p = $2} END {print p}')
 [ "$ssh_port" = 22 ] || warn "SSH działa na porcie $ssh_port, a workflow wdrożenia zakłada 22. Zgłoś to w wątku."
+[ -z "$(sshd -T | awk '$1 == "allowgroups"')" ] || warn "sshd ma też AllowGroups, które może blokować $DEPLOY_USER."
 
-echo "== 2/5 Użytkownik $DEPLOY_USER i katalog $APP_DIR"
-id "$DEPLOY_USER" >/dev/null 2>&1 || adduser --disabled-password --gecos "" "$DEPLOY_USER" >/dev/null
-usermod -aG docker "$DEPLOY_USER"
-install -d -m 750 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$APP_DIR"
-ok "gotowe"
+echo "== 2/6 Konta $DEPLOY_USER i $SESSION_USER"
+for u in "$DEPLOY_USER" "$SESSION_USER"; do
+  if id "$u" >/dev/null 2>&1; then
+    ok "$u już istnieje"
+  else
+    adduser --disabled-password --gecos "" "$u" >/dev/null
+    ok "$u utworzony (bez hasła)"
+  fi
+done
+# "!" means a locked account, which sshd refuses without PAM; "*" = no password, keys allowed.
+case "$(getent shadow "$DEPLOY_USER" | cut -d: -f2)" in '!'*) usermod -p '*' "$DEPLOY_USER" ;; esac
+case " $(id -nG "$DEPLOY_USER") " in
+  *' docker '*)
+    gpasswd -d "$DEPLOY_USER" docker >/dev/null
+    ok "$DEPLOY_USER usunięty z grupy docker"
+    ;;
+esac
 
-echo "== 3/5 Plik $APP_DIR/.env"
+echo "== 3/6 $APP_DIR (wszystko należy do roota)"
+install -d -m 755 -o root -g root "$APP_DIR"
+install -d -m 700 -o root -g root "$APP_DIR/backups" "$BACKUP_DIR"
+install_file() { # name, mode
+  local dst="$APP_DIR/$1"
+  if [ -e "$dst" ] && ! cmp -s "$SRC/$1" "$dst"; then
+    cp -p "$dst" "$BACKUP_DIR/$1.$STAMP"
+    ok "$1 zaktualizowany, poprzedni w $BACKUP_DIR/$1.$STAMP"
+  fi
+  install -m "$2" -o root -g root "$SRC/$1" "$dst"
+}
+install_file compose.yml 644
+install_file deploy.sh 755
 if [ -e "$APP_DIR/.env" ]; then
-  ok "już istnieje, bez zmian"
+  ok ".env już istnieje, treść bez zmian"
 else
   port=''
   for p in $(seq 8710 8719); do
@@ -81,48 +119,88 @@ SMTP_USER=
 SMTP_PASS=
 SMTP_FROM=
 ENV
-  chown "$DEPLOY_USER:$DEPLOY_USER" "$tmp"
-  chmod 600 "$tmp"
   mv "$tmp" "$APP_DIR/.env"
-  ok "utworzony, hasło bazy wylosowane"
+  ok ".env utworzony, hasło bazy wylosowane"
 fi
+chown root:root "$APP_DIR/.env"
+chmod 600 "$APP_DIR/.env"
 app_port=$(sed -n 's/^APP_PORT=//p' "$APP_DIR/.env")
 
-echo "== 4/5 Klucz SSH dla GitHub Actions"
+echo "== 4/6 Klucz GitHub Actions: tylko jedno polecenie"
+tmp=$(mktemp)
+# The trailing "" means: this command, with no arguments at all.
+cat > "$tmp" <<RULE
+$DEPLOY_USER ALL=(root) NOPASSWD: $APP_DIR/deploy.sh ""
+RULE
+visudo -cqf "$tmp" || die "Reguła sudoers nie przechodzi visudo. Nic nie instaluję."
+install -m 440 -o root -g root "$tmp" "$SUDOERS"
+rm -f "$tmp"
+
 install -d -m 700 "$KEY_DIR"
 if [ ! -e "$KEY_DIR/id_ed25519.pub" ]; then
   ssh-keygen -q -t ed25519 -N '' -C 'github-actions garage' -f "$KEY_DIR/id_ed25519"
 fi
+# Home with everything in it belongs to root, so the account cannot lift its own limits.
 deploy_home=$(getent passwd "$DEPLOY_USER" | cut -d: -f6)
-auth="$deploy_home/.ssh/authorized_keys"
-install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$deploy_home/.ssh"
-touch "$auth"
-grep -qF "$(cut -d' ' -f2 "$KEY_DIR/id_ed25519.pub")" "$auth" \
-  || printf 'restrict %s\n' "$(cat "$KEY_DIR/id_ed25519.pub")" >> "$auth"
-chown "$DEPLOY_USER:$DEPLOY_USER" "$auth"
-chmod 600 "$auth"
-ok "gotowe"
+[ "$deploy_home" = "/home/$DEPLOY_USER" ] || die "Nieoczekiwany katalog domowy $DEPLOY_USER: $deploy_home"
+chown -hR root:root "$deploy_home"
+chmod 755 "$deploy_home"
+install -d -m 755 -o root -g root "$deploy_home/.ssh"
+tmp=$(mktemp)
+printf 'restrict,command="sudo -n %s/deploy.sh" %s\n' "$APP_DIR" "$(cat "$KEY_DIR/id_ed25519.pub")" > "$tmp"
+install -m 644 -o root -g root "$tmp" "$deploy_home/.ssh/authorized_keys"
+rm -f "$tmp"
+ok "restrict + command=, sudo tylko dla $APP_DIR/deploy.sh"
 
-echo "== 5/5 Kod projektu w $PROJECT_DIR"
+echo "== 5/6 AllowUsers w sshd"
+before=$(sshd_users)
+if [ -z "$before" ]; then
+  warn "sshd nie ma AllowUsers. Nie dodaję go, bo odciąłby pozostałe konta."
+elif grep -qx "$DEPLOY_USER" <<<"$before"; then
+  ok "$DEPLOY_USER już jest: $(paste -sd' ' <<<"$before")"
+else
+  files=(/etc/ssh/sshd_config)
+  for f in /etc/ssh/sshd_config.d/*.conf; do
+    if [ -f "$f" ]; then files+=("$f"); fi
+  done
+  matches=$(grep -liE '^[[:space:]]*AllowUsers[[:space:]=]' "${files[@]}" || true)
+  file=${matches%%$'\n'*}
+  [ -n "$file" ] || die "Nie znalazłem pliku z AllowUsers. sshd bez zmian."
+  backup="$BACKUP_DIR/$(basename "$file").$STAMP"
+  cp -p "$file" "$backup"
+  restore_sshd() {
+    cat "$backup" > "$file"
+    die "$1 Przywróciłem $file."
+  }
+  # Adds one word to the first AllowUsers line; nothing else in the file changes.
+  tmp=$(mktemp)
+  sed -E "0,/^[[:space:]]*AllowUsers[[:space:]=]/I s/^([[:space:]]*AllowUsers[[:space:]=]+)/\1$DEPLOY_USER /I" "$file" > "$tmp"
+  cat "$tmp" > "$file"
+  rm -f "$tmp"
+  sshd -t || restore_sshd "sshd -t zgłosił błąd."
+  [ "$(sshd_users)" = "$(printf '%s\n%s\n' "$before" "$DEPLOY_USER" | sort -u)" ] \
+    || restore_sshd "Lista AllowUsers po zmianie jest inna niż oczekiwana."
+  ok "sshd -t bez błędów, AllowUsers: $(sshd_users | paste -sd' ')"
+  if systemctl is-active --quiet ssh.service; then
+    systemctl reload ssh.service || restore_sshd "Przeładowanie sshd nie powiodło się."
+    ok "sshd przeładowany, kopia: $backup"
+  else
+    warn "ssh.service nie działa jako usługa systemd. Przeładuj sshd ręcznie. Kopia: $backup"
+  fi
+fi
+
+echo "== 6/6 Kod projektu w $PROJECT_DIR"
 if [ -d "$PROJECT_DIR/.git" ]; then
   ok "już pobrany, bez zmian"
 elif [ -e "$PROJECT_DIR" ] && [ -n "$(ls -A "$PROJECT_DIR")" ]; then
   die "$PROJECT_DIR istnieje i nie jest pusty. Nic w nim nie zmieniam."
 else
-  sudo -H -u "$SESSION_USER" mkdir -p "$PROJECT_DIR"
-  sudo -H -u "$SESSION_USER" git clone -q "$REPO" "$PROJECT_DIR"
+  sudo -H -u "$SESSION_USER" git clone -q "https://github.com/$GH_REPO.git" "$PROJECT_DIR"
   ok "pobrany"
 fi
 
-if sudo -iu "$SESSION_USER" bash -lc 'command -v claude' >/dev/null 2>&1; then
-  claude_state=tak
-else
-  claude_state=NIE
-fi
-case " $(id -nG "$SESSION_USER") " in *' docker '*) docker_state=tak ;; *) docker_state=nie ;; esac
-if command -v nginx >/dev/null; then nginx_state=$(nginx -v 2>&1 | sed 's/.*: //'); else nginx_state='brak na hoście'; fi
-if command -v certbot >/dev/null; then certbot_state=tak; else certbot_state=nie; fi
-web_ports=$(ss -Hltnp '( sport = :80 or sport = :443 )' | sed -n 's/.*(("\([^"]*\)".*/\1/p' | sort -u | paste -sd, -)
+have() { if command -v "$1" >/dev/null; then echo tak; else echo nie; fi; }
+if docker compose version >/dev/null 2>&1 && docker info >/dev/null 2>&1; then docker_state=działa; else docker_state='brak lub nie działa'; fi
 dns_ip() { getent ahostsv4 "$1" | awk 'NR==1 {print $1}' || true; }
 dns_root=$(dns_ip "$DOMAIN")
 dns_www=$(dns_ip "www.$DOMAIN")
@@ -130,25 +208,22 @@ dns_www=$(dns_ip "www.$DOMAIN")
 cat <<REPORT
 
 ===== RAPORT (bez haseł, można wkleić w wątku) =====
-RAM wolny: ${ram_mb} MB | dysk wolny: ${disk_mb} MB | port aplikacji: ${app_port}
-IP: ${ip} | port SSH: ${ssh_port}
+RAM wolny: ${ram_mb} MB | dysk wolny: ${disk_mb} MB | port aplikacji: 127.0.0.1:${app_port}
+IP: ${ip} | port SSH: ${ssh_port} | AllowUsers: $(sshd_users | paste -sd' ')
 DNS ${DOMAIN}: ${dns_root:-brak} | www.${DOMAIN}: ${dns_www:-brak}
-nginx: ${nginx_state} | certbot: ${certbot_state} | porty 80/443: ${web_ports:-wolne}
-Claude Code u ${SESSION_USER}: ${claude_state} | dostęp do Dockera: ${docker_state}
+Docker: ${docker_state} | nginx: $(have nginx) | certbot: $(have certbot)
+Grupy ${DEPLOY_USER}: $(id -nG "$DEPLOY_USER")
 ===== KONIEC RAPORTU =====
 
-SEKRETY GITHUB (4 sztuki):
-https://github.com/gogus1415/konfigurator-garazy/settings/secrets/actions
+SEKRETY WDROŻENIA (4 sztuki):
+https://github.com/${GH_REPO}/settings/secrets/actions
 
 VPS_HOST         ${ip}
 VPS_USER         ${DEPLOY_USER}
 VPS_KNOWN_HOSTS  $(printf '%s %s' "$ip" "$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)")
-VPS_SSH_KEY      cała zawartość pliku, który wyświetlisz poleceniem:
-                 sudo cat ${KEY_DIR}/id_ed25519
-                 (klucza nie wklejaj na czacie; po dodaniu sekretu usuń go: sudo rm ${KEY_DIR}/id_ed25519)
+VPS_SSH_KEY      cała zawartość pliku: sudo cat ${KEY_DIR}/id_ed25519
+                 (nie wklejaj na czacie; po dodaniu sekretu: sudo rm ${KEY_DIR}/id_ed25519)
 
-SESJA CLAUDE:
-sudo -iu ${SESSION_USER} tmux new -A -s blaszaki -c ${PROJECT_DIR} "bash -lc 'claude remote-control --name Blaszaki; exec bash -l'"
-
-Na pytanie o zaufanie do folderu odpowiedz y. Wyjście bez zamykania sesji: Ctrl+B, potem D.
+Nie zamykaj tego połączenia SSH, dopóki nie zalogujesz się w drugim oknie.
+Dalej: docs/WDROZENIE.md.
 REPORT

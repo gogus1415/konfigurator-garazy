@@ -1,62 +1,122 @@
 # Wdrożenie na VPS
 
+Serwer: VPS z Debianem 13 (LXC), logowanie SSH ograniczone przez `AllowUsers`.
+
 Wdrożenie robi wyłącznie GitHub Actions (`.github/workflows/deploy.yml`), po zielonym CI na `main`:
 budowa obrazu → GHCR → SSH na VPS → backup bazy (`pg_dump`) → migracje → `docker compose -p garage up -d`.
 
-Workflow **nie dotyka** nginx ani innych usług na serwerze. Zmienia tylko katalog `/opt/garage` i kontenery projektu `garage` (`garage-db-1`, `garage-app-1`, sieć `garage_net`, wolumeny `garage_db`, `garage_uploads`).
+## Co może GitHub Actions na serwerze
 
-## Jednorazowe przygotowanie serwera (ręcznie, ok. 15 minut)
+- Klucz SSH ma w `authorized_keys` opcje `restrict` i `command=`. Uruchamia tylko `/opt/garage/deploy.sh`: bez powłoki, scp i przekierowań portów.
+- `garage-deploy` **nie jest w grupie `docker`**. Reguła `/etc/sudoers.d/garage-deploy` pozwala mu uruchomić jako root ten jeden skrypt, bez argumentów.
+- Skrypt czyta ze stdin dwie linie: tag obrazu (dokładnie 12 znaków hex) i token GHCR. Adres obrazu jest wpisany na stałe.
+- `compose.yml`, `deploy.sh` i `.env` należą do roota. Workflow ich nie wysyła ani nie zmienia. Nowe wersje instalujesz ręcznie (patrz „Aktualizacja plików na serwerze”).
+- Aplikacja jest wystawiona tylko na `127.0.0.1:8710` (`APP_PORT`, zakres 8710–8719). Baza nie ma portu na hoście.
 
-**Szybciej:** `sudo bash infra/vps-setup.sh` na serwerze wykonuje kroki 1–3, wypisuje wartości sekretów do kroku 4 i polecenie uruchamiające osobną sesję Claude. Nie zmienia nginx ani innych usług. Poniżej to samo ręcznie.
+## Przygotowanie serwera (ręcznie)
 
-1. **Katalog i użytkownik wdrożeniowy** (zalecany osobny użytkownik w grupie `docker`):
+Wszystkie kroki wykonujesz sam, z konta z sudo. Skrypt z kroku 2 niczego nie instaluje z apt.
 
-   ```bash
-   sudo adduser --disabled-password --gecos "" garage-deploy
-   sudo usermod -aG docker garage-deploy
-   sudo mkdir -p /opt/garage && sudo chown garage-deploy: /opt/garage
-   ```
+### 1. Docker
 
-2. **Klucz SSH tylko dla GitHub Actions** (na swoim komputerze):
+Według [instrukcji Dockera dla Debiana](https://docs.docker.com/engine/install/debian/):
 
-   ```bash
-   ssh-keygen -t ed25519 -f garage_deploy -C "github-actions garage" -N ""
-   ssh-copy-id -i garage_deploy.pub garage-deploy@<serwer>
-   ssh-keyscan -t ed25519 <serwer>          # wynik → sekret VPS_KNOWN_HOSTS
-   ```
+```bash
+sudo apt update
+sudo apt install ca-certificates curl git
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/debian
+Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt update
+sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo docker run --rm hello-world
+```
 
-3. **Plik `/opt/garage/.env`** – skopiuj `infra/env.example` i uzupełnij. Hasło bazy z `openssl rand -hex 24` (trafia do adresu `postgres://`, więc bez znaków `/`, `+`, `=`). Plik zostaje tylko na serwerze (`chmod 600`).
+Ostatnie polecenie sprawdza, czy Docker działa w tym kontenerze LXC. VPSDime [podaje](https://vpsdime.com/knowledgebase/48_can-i-run-docker-on-my-vps), że po ich stronie nie trzeba niczego włączać. Jeśli `hello-world` zgłosi błąd uprawnień, zatrzymaj się i napisz do ich wsparcia.
 
-4. **Sekrety w GitHub** – Settings → Secrets and variables → Actions:
+Nikogo nie dodawaj do grupy `docker`, bo daje ona w praktyce uprawnienia roota. Porty publikuj tylko jako `127.0.0.1:port:port`, bo Docker omija większość lokalnych zapór.
 
-   | Sekret            | Wartość                                    |
-   | ----------------- | ------------------------------------------ |
-   | `VPS_HOST`        | adres serwera                              |
-   | `VPS_USER`        | `garage-deploy`                            |
-   | `VPS_SSH_KEY`     | zawartość pliku `garage_deploy` (prywatny) |
-   | `VPS_KNOWN_HOSTS` | wynik `ssh-keyscan`                        |
+### 2. Skrypt przygotowujący
 
-   Bez nich workflow zatrzymuje się z komunikatem, nic nie wdraża.
+```bash
+sudo git clone https://github.com/gogus1415/konfigurator-garazy.git /root/garage-setup
+sudo bash /root/garage-setup/infra/vps-setup.sh
+```
 
-5. **Środowisko `production`** – Settings → Environments → `production` (opcjonalnie z wymaganym zatwierdzeniem przed wdrożeniem).
+Skrypt:
 
-6. **Pierwsze wdrożenie** – Actions → „Deploy (VPS)” → Run workflow. Potem na serwerze:
+- tworzy konto `garage-deploy` (i `blaszaki`, jeśli go nie ma), pliki w `/opt/garage`, regułę sudoers i klucz dla GitHub Actions,
+- dopisuje `garage-deploy` do istniejącej linii `AllowUsers`, zachowując pozostałe konta. Przed przeładowaniem sshd sprawdza `sshd -t` i całą listę kont, a przy błędzie przywraca plik,
+- nie rusza konta `claude`, usługi `claude-rc` ani nginx.
 
-   ```bash
-   cd /opt/garage
-   docker compose -p garage exec app node dist/seed.js        # tenant demo
-   docker compose -p garage exec -e NEW_PASSWORD='…' app node dist/cli.js create-admin twoj@email.pl
-   ```
+Kopie zmienionych plików są w `/root/garage-setup-backup`. **Nie zamykaj bieżącego połączenia SSH, dopóki nie zalogujesz się w drugim oknie.**
 
-7. **nginx** – gotowy blok w `infra/nginx/garage.conf`. Podmień domenę i ścieżki certyfikatu, potem:
+### 3. Sekrety wdrożenia
 
-   ```bash
-   sudo cp garage.conf /etc/nginx/sites-available/garage.conf
-   sudo ln -s /etc/nginx/sites-available/garage.conf /etc/nginx/sites-enabled/
-   sudo nginx -t && sudo systemctl reload nginx
-   ```
+[Settings → Secrets and variables → Actions](https://github.com/gogus1415/konfigurator-garazy/settings/secrets/actions):
 
-   Aplikacja słucha tylko na `127.0.0.1:8710` (zmienna `APP_PORT`, zakres 8710–8719).
+| Sekret            | Wartość                                        |
+| ----------------- | ---------------------------------------------- |
+| `VPS_HOST`        | adres serwera                                  |
+| `VPS_USER`        | `garage-deploy`                                |
+| `VPS_SSH_KEY`     | zawartość `/root/garage-deploy-key/id_ed25519` |
+| `VPS_KNOWN_HOSTS` | linia wypisana przez skrypt                    |
+
+Po dodaniu usuń klucz prywatny z serwera: `sudo rm /root/garage-deploy-key/id_ed25519`. Bez sekretów workflow zatrzymuje się z komunikatem i nic nie wdraża.
+
+### 4. nginx
+
+```bash
+sudo apt install nginx
+```
+
+Domyślna strona nginx na porcie 80 jest potrzebna do wydania certyfikatu w kroku 5.
+
+### 5. certbot i blok nginx
+
+Dopiero gdy `zlozgaraz.pl` i `www.zlozgaraz.pl` wskazują na IP serwera (`getent ahostsv4 zlozgaraz.pl`):
+
+```bash
+sudo apt install certbot
+sudo certbot certonly --webroot -w /var/www/html -d zlozgaraz.pl -d www.zlozgaraz.pl --deploy-hook "systemctl reload nginx"
+sudo cp /root/garage-setup/infra/nginx/garage.conf /etc/nginx/sites-available/garage.conf
+sudo ln -s /etc/nginx/sites-available/garage.conf /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot renew --dry-run
+```
+
+Jeśli skrypt wybrał port inny niż 8710, popraw go w `proxy_pass`.
+
+### 6. Pierwsze wdrożenie
+
+Actions → „Deploy (VPS)” → Run workflow. Potem na serwerze:
+
+```bash
+cd /opt/garage
+sudo docker compose -p garage exec app node dist/seed.js        # tenant demo
+read -rsp 'Hasło admina (min. 12 znaków): ' NEW_PASSWORD; export NEW_PASSWORD
+sudo --preserve-env=NEW_PASSWORD docker compose -p garage exec -e NEW_PASSWORD app node dist/cli.js create-admin twoj@email.pl
+unset NEW_PASSWORD
+```
+
+## Aktualizacja plików na serwerze
+
+Gdy zmieni się `infra/compose.yml` albo `infra/deploy.sh`, obejrzyj różnice i zainstaluj je ręcznie:
+
+```bash
+sudo git -C /root/garage-setup fetch
+sudo git -C /root/garage-setup diff HEAD origin/main -- infra/
+sudo git -C /root/garage-setup merge --ff-only origin/main
+sudo bash /root/garage-setup/infra/vps-setup.sh
+```
 
 ## Adresy po wdrożeniu
 
@@ -70,9 +130,9 @@ Każde wdrożenie zapisuje `/opt/garage/backups/garage-<data>.dump` (format cust
 
 ```bash
 cd /opt/garage
-docker compose -p garage stop app
-docker compose -p garage exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < backups/garage-<data>.dump
-docker compose -p garage start app
+sudo docker compose -p garage stop app
+sudo cat backups/garage-<data>.dump | sudo docker compose -p garage exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists'
+sudo docker compose -p garage start app
 ```
 
 Zdjęcia z zapytań są w wolumenie `garage_uploads` – dołącz go do kopii serwera.
@@ -82,7 +142,7 @@ Zdjęcia z zapytań są w wolumenie `garage_uploads` – dołącz go do kopii se
 Obrazy mają tag skróconego SHA commita. Na serwerze:
 
 ```bash
-cd /opt/garage && IMAGE_TAG=<poprzedni-sha> docker compose -p garage up -d app
+cd /opt/garage && sudo IMAGE_TAG=<poprzedni-sha> docker compose -p garage up -d app
 ```
 
 Jeśli nowa wersja miała migrację, najpierw przywróć backup sprzed wdrożenia.
@@ -90,8 +150,8 @@ Jeśli nowa wersja miała migrację, najpierw przywróć backup sprzed wdrożeni
 ## Diagnostyka
 
 ```bash
-docker compose -p garage ps
-docker compose -p garage logs --tail 100 app
+sudo docker compose -p garage ps
+sudo docker compose -p garage logs --tail 100 app
 curl -s http://127.0.0.1:8710/api/health
 ```
 
