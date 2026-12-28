@@ -5,6 +5,7 @@ import {
   type Catalog,
   type PriceList,
   type PublicTenant,
+  type QuoteSettings,
 } from '@garage/shared';
 import type { Db } from '../db/client';
 import { catalogs, priceLists, tenants } from '../db/schema';
@@ -20,6 +21,7 @@ export interface TenantRecord {
   notifyEmails: string[];
   inquiryPrefix: string;
   retentionMonths: number;
+  quoteSettings: QuoteSettings | null;
   catalog: Catalog;
 }
 

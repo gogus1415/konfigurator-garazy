@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { FONT_CHOICES, type Theme } from '@garage/shared';
-import { api, ApiError } from '../lib/api';
+import { api, ApiError, brandChanged } from '../lib/api';
 import { formatDate } from '../lib/format';
+import { LogoField } from '../components/LogoField';
 import { navigate } from '../lib/router';
 
 const ICON = { size: 20, strokeWidth: 1.75 } as const;
@@ -317,6 +318,7 @@ function SettingsForm({
         },
       });
       setSaved(Date.now());
+      brandChanged();
       await onSaved();
     } catch (err) {
       setErrors((await issuesOf(err)).map(friendly));
@@ -436,21 +438,12 @@ function SettingsForm({
         ))}
       </div>
       <Row>
-        <div className="field">
-          <label htmlFor="t-logo">Logo (adres https:// lub data:image/svg+xml…)</label>
-          <input
-            id="t-logo"
-            value={s.theme.logo?.url ?? ''}
-            onChange={(e) =>
-              theme(
-                'logo',
-                e.target.value
-                  ? { url: e.target.value, alt: s.theme.logo?.alt ?? s.theme.brandName }
-                  : null,
-              )
-            }
-          />
-        </div>
+        <LogoField
+          url={s.theme.logo?.url ?? null}
+          onChange={(url) =>
+            theme('logo', url && { url, alt: s.theme.logo?.alt || s.theme.brandName })
+          }
+        />
         <div className="field">
           <label htmlFor="t-logo-alt">Opis logo</label>
           <input

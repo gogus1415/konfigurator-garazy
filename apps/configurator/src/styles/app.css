@@ -157,8 +157,11 @@ button {
 }
 
 .brand img {
-  height: 28px;
+  height: 32px;
   width: auto;
+  max-width: min(200px, 100%);
+  object-fit: contain;
+  object-position: left center;
   display: block;
 }
 

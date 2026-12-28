@@ -1,22 +1,47 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LogOut, Moon, Sun } from 'lucide-react';
-import { api, type Me } from '../lib/api';
+import type { Theme } from '@garage/shared';
+import { api, loadTenant, type Me } from '../lib/api';
 import { currentTheme, setTheme, type ThemeMode } from '../lib/theme';
 
 const ICON = { size: 20, strokeWidth: 1.75 } as const;
 
+const NAV = [
+  ['', 'Zapytania'],
+  ['quotes', 'Oferty'],
+  ['settings', 'Firma'],
+  ['admin', 'Producenci'],
+] as const;
+
 export function TopBar({
   me,
   tenant,
+  section,
   onTenant,
   onLogout,
 }: {
   me: Me;
   tenant: string | null;
+  /** First part of the current address, e.g. "quotes". */
+  section: string;
   onTenant: (slug: string) => void;
   onLogout: () => void;
 }) {
   const [mode, setMode] = useState<ThemeMode>(currentTheme);
+  const [brand, setBrand] = useState<Theme | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      void loadTenant()
+        .then((t) => alive && setBrand(t.theme))
+        .catch(() => alive && setBrand(null));
+    load();
+    window.addEventListener('panel:brand', load);
+    return () => {
+      alive = false;
+      window.removeEventListener('panel:brand', load);
+    };
+  }, [tenant]);
   const toggle = () => {
     const next = mode === 'dark' ? 'light' : 'dark';
     setTheme(next);
@@ -29,14 +54,22 @@ export function TopBar({
   return (
     <header className="topbar">
       <a className="topbar__brand" href="#/">
-        <span>Panel</span>
-        {me.tenant && <span className="topbar__tenant">{me.tenant.name}</span>}
+        {brand?.logo ? (
+          <img className="topbar__logo" src={brand.logo.url} alt={brand.logo.alt || 'Panel'} />
+        ) : (
+          <>
+            <span>Panel</span>
+            {me.tenant && <span className="topbar__tenant">{me.tenant.name}</span>}
+          </>
+        )}
       </a>
-      {me.user.role === 'admin' && (
-        <a className="topbar__link" href="#/admin">
-          Producenci
-        </a>
-      )}
+      <nav className="topbar__nav" aria-label="Główna nawigacja">
+        {NAV.filter(([id]) => id !== 'admin' || me.user.role === 'admin').map(([id, label]) => (
+          <a key={id} href={`#/${id}`} aria-current={section === id ? 'page' : undefined}>
+            {label}
+          </a>
+        ))}
+      </nav>
       {me.user.role === 'admin' && (
         <label className="topbar__select">
           <span className="visually-hidden">Producent</span>

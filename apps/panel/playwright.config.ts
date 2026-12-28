@@ -26,6 +26,11 @@ export default defineConfig({
         launchOptions,
       },
     },
+    {
+      name: 'desktop',
+      testMatch: 'quotes.spec.ts',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, launchOptions },
+    },
   ],
   webServer: {
     command: 'node e2e/server.mjs',
