@@ -72,21 +72,25 @@ Kopie zmienionych plików są w `/root/garage-setup-backup`. **Nie zamykaj bież
 
 Po dodaniu usuń klucz prywatny z serwera: `sudo rm /root/garage-deploy-key/id_ed25519`. Bez sekretów workflow zatrzymuje się z komunikatem i nic nie wdraża.
 
-### 4. nginx
+### 4. nginx i zapora
 
 ```bash
 sudo apt install nginx
+sudo ufw allow 80,443/tcp
+sudo ufw status
 ```
+
+Na VPS działa `ufw`, które domyślnie blokuje ruch przychodzący. Bez otwartego portu 80 certbot nie wyda ani nie odnowi certyfikatu, a bez 443 strona nie działa z zewnątrz. Reguły dla SSH zostają bez zmian. Portów aplikacji (8710–8719) nie otwieraj.
 
 Domyślna strona nginx na porcie 80 jest potrzebna do wydania certyfikatu w kroku 5.
 
 ### 5. certbot i blok nginx
 
-Dopiero gdy `zlozgaraz.pl` i `www.zlozgaraz.pl` wskazują na IP serwera (`getent ahostsv4 zlozgaraz.pl`):
+Dopiero gdy `zlozgaraz.pl` wskazuje na IP serwera (`getent ahostsv4 zlozgaraz.pl`):
 
 ```bash
 sudo apt install certbot
-sudo certbot certonly --webroot -w /var/www/html -d zlozgaraz.pl -d www.zlozgaraz.pl --deploy-hook "systemctl reload nginx"
+sudo certbot certonly --webroot -w /var/www/html -d zlozgaraz.pl --deploy-hook "systemctl reload nginx"
 sudo cp /root/garage-setup/infra/nginx/garage.conf /etc/nginx/sites-available/garage.conf
 sudo ln -s /etc/nginx/sites-available/garage.conf /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
@@ -95,16 +99,24 @@ sudo certbot renew --dry-run
 
 Jeśli skrypt wybrał port inny niż 8710, popraw go w `proxy_pass`.
 
+Adres `www` dodajesz osobno, gdy w DNS jest już rekord A dla `www` (`getent ahostsv4 www.zlozgaraz.pl`). Polecenie rozszerza istniejący certyfikat:
+
+```bash
+sudo certbot certonly --webroot -w /var/www/html --cert-name zlozgaraz.pl -d zlozgaraz.pl -d www.zlozgaraz.pl --deploy-hook "systemctl reload nginx"
+```
+
 ### 6. Pierwsze wdrożenie
 
 Actions → „Deploy (VPS)” → Run workflow. Potem na serwerze:
 
 ```bash
-cd /opt/garage
-sudo docker compose -p garage exec app node dist/seed.js        # tenant demo
-read -rsp 'Hasło admina (min. 12 znaków): ' NEW_PASSWORD; export NEW_PASSWORD
-sudo --preserve-env=NEW_PASSWORD docker compose -p garage exec -e NEW_PASSWORD app node dist/cli.js create-admin twoj@email.pl
-unset NEW_PASSWORD
+sudo docker exec garage-app-1 node dist/seed.js        # tenant demo
+```
+
+Konto admina (polecenie zapyta o e-mail i hasło, min. 12 znaków):
+
+```bash
+read -rp 'E-mail: ' MAIL && read -rsp 'Haslo: ' NEW_PASSWORD && export NEW_PASSWORD && echo && sudo --preserve-env=NEW_PASSWORD docker exec -e NEW_PASSWORD garage-app-1 node dist/cli.js create-admin "$MAIL"; unset NEW_PASSWORD
 ```
 
 ## Aktualizacja plików na serwerze
