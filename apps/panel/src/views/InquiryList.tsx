@@ -20,12 +20,21 @@ export function InquiryList({ query }: { query: URLSearchParams }) {
 
   useEffect(() => {
     let alive = true;
-    setError(false);
-    api<ListResult>(`/inquiries?${qs}`)
-      .then((d) => alive && setData(d))
-      .catch(() => alive && setError(true));
+    const load = () => {
+      setError(false);
+      api<ListResult>(`/inquiries?${qs}`)
+        .then((d) => alive && setData(d))
+        .catch(() => alive && setError(true));
+    };
+    load();
+    // Coming back to the tab shows inquiries sent in the meantime.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [qs]);
 

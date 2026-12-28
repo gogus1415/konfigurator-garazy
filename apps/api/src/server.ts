@@ -3,7 +3,7 @@ import { createDb } from './db/client';
 import { loadEnv } from './env';
 import { purgeArModels } from './lib/ar-models';
 import { createMailer, noopSms } from './lib/notify';
-import { applyRetention } from './routes/panel';
+import { applyRetention, purgeExpiredSessions } from './routes/panel';
 
 const env = loadEnv();
 const db = createDb(env.DATABASE_URL);
@@ -32,5 +32,12 @@ const purgeAr = () =>
   );
 void purgeAr();
 setInterval(() => void purgeAr(), 3600_000).unref();
+
+const purgeSessions = () =>
+  purgeExpiredSessions(deps).catch((err: unknown) =>
+    app.log.error({ err }, 'session cleanup failed'),
+  );
+void purgeSessions();
+setInterval(() => void purgeSessions(), 3600_000).unref();
 
 await app.listen({ host: env.HOST, port: env.PORT });

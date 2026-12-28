@@ -31,7 +31,13 @@ interface TenantDetail {
   settings: Settings;
   catalog: unknown;
   priceList: unknown;
-  users: { id: string; email: string; name: string; createdAt: string }[];
+  users: {
+    id: string;
+    email: string;
+    name: string;
+    role: 'producer' | 'demo';
+    createdAt: string;
+  }[];
 }
 
 /** Error body of a failed admin request → list of readable lines. */
@@ -556,6 +562,7 @@ function Users({
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
+  const [demo, setDemo] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
 
   const add = async (e: FormEvent) => {
@@ -564,11 +571,12 @@ function Users({
     try {
       await api(`/admin/tenants/${slug}/users`, {
         method: 'POST',
-        json: { email, name, password },
+        json: { email, name, password, demo },
       });
       setEmail('');
       setName('');
       setPassword('');
+      setDemo(false);
       await onChanged();
     } catch (err) {
       setErrors(await issuesOf(err));
@@ -592,6 +600,7 @@ function Users({
               <span>
                 {u.name ? `${u.name} · ` : ''}
                 {u.email}
+                {u.role === 'demo' && <span className="muted"> · konto demo</span>}
               </span>
               <button
                 type="button"
@@ -629,6 +638,10 @@ function Users({
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
+        <label className="check">
+          <input type="checkbox" checked={demo} onChange={(e) => setDemo(e.target.checked)} />
+          <span>Konto demo: tylko przykładowe zapytania, bez dostępu do prawdziwych</span>
+        </label>
         <button type="submit" className="btn btn--primary">
           Dodaj konto
         </button>

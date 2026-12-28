@@ -62,6 +62,9 @@ export const priceLists = pgTable('price_lists', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** `demo` = shared login for prospects: sees only its own session's sample inquiries. */
+export type UserRole = 'producer' | 'admin' | 'demo';
+
 export const users = pgTable(
   'users',
   {
@@ -71,7 +74,7 @@ export const users = pgTable(
     email: text('email').notNull(),
     name: text('name').notNull().default(''),
     passwordHash: text('password_hash').notNull(),
-    role: text('role').$type<'producer' | 'admin'>().notNull().default('producer'),
+    role: text('role').$type<UserRole>().notNull().default('producer'),
     createdAt: created(),
   },
   (t) => [uniqueIndex('users_email_idx').on(sql`lower(${t.email})`)],
@@ -136,11 +139,18 @@ export const inquiries = pgTable(
     width: integer('width_cm').notNull(),
     length: integer('length_cm').notNull(),
     adjustment: jsonb('adjustment').$type<PriceAdjustment>(),
+    /** Set = sample data of one demo login, invisible to everyone else and removed with it. */
+    demoSession: text('demo_session').references(() => sessions.id, { onDelete: 'cascade' }),
     createdAt: created(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex('inquiries_tenant_seq_idx').on(t.tenantId, t.seq),
+    uniqueIndex('inquiries_tenant_seq_idx')
+      .on(t.tenantId, t.seq)
+      .where(sql`${t.demoSession} is null`),
+    uniqueIndex('inquiries_demo_seq_idx')
+      .on(t.demoSession, t.seq)
+      .where(sql`${t.demoSession} is not null`),
     index('inquiries_tenant_created_idx').on(t.tenantId, t.createdAt),
   ],
 );

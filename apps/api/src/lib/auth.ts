@@ -1,20 +1,24 @@
-import { and, eq, gt, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { hash, verify } from 'argon2';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from '../db/client';
-import { passwordResets, sessions, users } from '../db/schema';
+import { passwordResets, sessions, users, type UserRole } from '../db/schema';
 import { randomToken, sha256 } from './tokens';
 
 export const SESSION_COOKIE = 'gsid';
-const SESSION_DAYS = 14;
+const SESSION_HOURS = 14 * 24;
+/** A demo login starts from fresh samples, so there is no reason to keep it for long. */
+const DEMO_SESSION_HOURS = 24;
 const RESET_MINUTES = 60;
 
 export interface SessionUser {
   id: string;
   email: string;
   name: string;
-  role: 'producer' | 'admin';
+  role: UserRole;
   tenantId: string | null;
+  /** Session id (sha256 of the cookie token). */
+  sessionId: string;
 }
 
 // Verifying against a fixed hash keeps response time equal for unknown e-mails.
@@ -34,16 +38,22 @@ export async function checkPassword(db: Db, email: string, password: string) {
   return (await verify(u.passwordHash, password).catch(() => false)) ? u : null;
 }
 
-export async function createSession(db: Db, userId: string): Promise<string> {
+export function sessionHours(role: UserRole): number {
+  return role === 'demo' ? DEMO_SESSION_HOURS : SESSION_HOURS;
+}
+
+export async function createSession(
+  db: Db,
+  user: { id: string; role: UserRole },
+): Promise<{ token: string; id: string }> {
   const token = randomToken();
+  const id = sha256(token);
   await db.insert(sessions).values({
-    id: sha256(token),
-    userId,
-    expiresAt: new Date(Date.now() + SESSION_DAYS * 86_400_000),
+    id,
+    userId: user.id,
+    expiresAt: new Date(Date.now() + sessionHours(user.role) * 3600_000),
   });
-  // Housekeeping: drop expired sessions of everyone.
-  await db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
-  return token;
+  return { token, id };
 }
 
 export async function sessionUser(db: Db, token: string | undefined): Promise<SessionUser | null> {
@@ -55,6 +65,7 @@ export async function sessionUser(db: Db, token: string | undefined): Promise<Se
       name: users.name,
       role: users.role,
       tenantId: users.tenantId,
+      sessionId: sessions.id,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -63,17 +74,18 @@ export async function sessionUser(db: Db, token: string | undefined): Promise<Se
   return r ?? null;
 }
 
-export async function destroySession(db: Db, token: string | undefined) {
-  if (token) await db.delete(sessions).where(eq(sessions.id, sha256(token)));
-}
-
-export function setSessionCookie(reply: FastifyReply, token: string, secure: boolean) {
+export function setSessionCookie(
+  reply: FastifyReply,
+  token: string,
+  secure: boolean,
+  role: UserRole,
+) {
   void reply.setCookie(SESSION_COOKIE, token, {
     httpOnly: true,
     secure,
     sameSite: 'strict',
     path: '/',
-    maxAge: SESSION_DAYS * 86_400,
+    maxAge: sessionHours(role) * 3600,
   });
 }
 

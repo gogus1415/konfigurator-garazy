@@ -50,6 +50,9 @@ run('seed.js', [], { DEMO_NOTIFY_EMAILS: 'biuro@stalgar-demo.test' });
 run('cli.js', ['create-user', 'demo', 'panel@stalgar-demo.test'], {
   NEW_PASSWORD: 'e2e-haslo-panelu-123',
 });
+run('cli.js', ['create-demo', 'demo', 'pokaz@stalgar-demo.test'], {
+  NEW_PASSWORD: 'e2e-haslo-demo-12345',
+});
 
 const server = spawn('node', [path.join(api, 'dist/server.js')], {
   cwd: api,

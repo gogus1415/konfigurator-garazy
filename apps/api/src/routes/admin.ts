@@ -1,4 +1,4 @@
-import { and, count, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, count, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
@@ -17,6 +17,7 @@ import type { AppDeps } from '../app';
 import { catalogs, inquiries, priceLists, sessions, tenants, users } from '../db/schema';
 import { upsertUser } from '../db/seed';
 import { findTenantBySlug, priceListFor } from '../lib/tenants';
+import { endSessions } from './panel';
 
 const originSchema = z
   .string()
@@ -62,7 +63,7 @@ export async function adminRoutes(app: FastifyInstance, deps: AppDeps) {
         inquiries: count(inquiries.id),
       })
       .from(tenants)
-      .leftJoin(inquiries, eq(inquiries.tenantId, tenants.id))
+      .leftJoin(inquiries, and(eq(inquiries.tenantId, tenants.id), isNull(inquiries.demoSession)))
       .groupBy(tenants.id)
       .orderBy(tenants.name);
     return { items: rows };
@@ -108,7 +109,13 @@ export async function adminRoutes(app: FastifyInstance, deps: AppDeps) {
     const [pl, userRows] = await Promise.all([
       priceListFor(db, t.id),
       db
-        .select({ id: users.id, email: users.email, name: users.name, createdAt: users.createdAt })
+        .select({
+          id: users.id,
+          email: users.email,
+          name: users.name,
+          role: users.role,
+          createdAt: users.createdAt,
+        })
         .from(users)
         .where(eq(users.tenantId, t.id))
         .orderBy(users.email),
@@ -205,32 +212,44 @@ export async function adminRoutes(app: FastifyInstance, deps: AppDeps) {
         email: z.email(),
         name: z.string().trim().max(120).default(''),
         password: z.string().min(12, 'Hasło musi mieć co najmniej 12 znaków').max(200),
+        demo: z.boolean().default(false),
       })
       .safeParse(req.body);
     if (!body.success)
       return reply.code(400).send({ error: 'invalid', issues: issues(body.error) });
+    const { demo: isDemo, ...account } = body.data;
+    const role = isDemo ? 'demo' : 'producer';
     const [existing] = await db
-      .select({ tenantId: users.tenantId })
+      .select({ tenantId: users.tenantId, role: users.role })
       .from(users)
       .where(eq(sql`lower(${users.email})`, body.data.email.toLowerCase()));
-    if (existing && existing.tenantId !== t.id)
+    // Adding an existing address only sets a new password; it never changes the account type.
+    if (existing && (existing.tenantId !== t.id || existing.role !== role))
       return reply
         .code(409)
         .send({ error: 'exists', issues: ['email: ten adres należy do innego konta'] });
-    await upsertUser(db, { ...body.data, tenantId: t.id, role: 'producer' });
+    await upsertUser(db, { ...account, tenantId: t.id, role });
     return reply.code(201).send({ ok: true });
   });
 
   app.delete('/api/panel/admin/users/:id', opts, async (req, reply) => {
     const id = z.uuid().safeParse((req.params as { id: string }).id);
     if (!id.success) return reply.code(404).send({ error: 'not_found' });
+    const own = await db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .innerJoin(users, and(eq(users.id, sessions.userId), isNotNull(users.tenantId)))
+      .where(eq(sessions.userId, id.data));
+    await endSessions(
+      deps,
+      own.map((s) => s.id),
+    );
     // Only producer accounts can be removed here; admins are managed from the CLI.
     const r = await db
       .delete(users)
       .where(and(eq(users.id, id.data), isNotNull(users.tenantId)))
       .returning({ id: users.id });
     if (!r[0]) return reply.code(404).send({ error: 'not_found' });
-    await db.delete(sessions).where(eq(sessions.userId, id.data));
     return { ok: true };
   });
 }

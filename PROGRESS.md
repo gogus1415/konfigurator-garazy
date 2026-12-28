@@ -52,6 +52,7 @@ Statyczne demo (bez API, zapytania zapisywane w przeglądarce): https://gogus141
 
 ## Czeka na Dawida
 
+- **Konto demo dla klientów**: panel admina → Producenci → Stalgar – demo → Konta → Dodaj konto z zaznaczonym „Konto demo” (`docs/NOWY-KLIENT.md`).
 - **DNS i certyfikat dla `www`**: rekord A `www` w panelu VPSDime, potem rozszerzenie certyfikatu (`docs/WDROZENIE.md`, krok 5).
 - **SMTP** do powiadomień e-mail: wybór hostingu poczty dla `kontakt@zlozgaraz.pl`, potem dane w `/opt/garage/.env`, i adres, na który mają przychodzić zapytania demo.
 - **Dane demo i konto admina**: potwierdzenie, że polecenia z `docs/WDROZENIE.md` (krok 6) zostały wykonane.

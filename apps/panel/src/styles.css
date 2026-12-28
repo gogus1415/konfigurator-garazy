@@ -285,6 +285,25 @@ textarea {
   margin-right: 8px;
 }
 
+/* ------------------------------------------------------------ demo */
+.demo-notice {
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-surface);
+  font-size: 14px;
+}
+.demo-notice__in {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 10px 24px 4px;
+}
+
+.demo-notice p {
+  margin: 0;
+}
+.demo-notice form {
+  padding: 4px 0 12px;
+}
+
 .main {
   max-width: 1280px;
   margin: 0 auto;
