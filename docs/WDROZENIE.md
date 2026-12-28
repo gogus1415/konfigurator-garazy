@@ -54,7 +54,7 @@ sudo bash /root/garage-setup/infra/vps-setup.sh
 Skrypt:
 
 - tworzy konto `garage-deploy` (i `blaszaki`, jeśli go nie ma), pliki w `/opt/garage`, regułę sudoers i klucz dla GitHub Actions,
-- dopisuje `garage-deploy` do istniejącej linii `AllowUsers`, zachowując pozostałe konta. Przed przeładowaniem sshd sprawdza `sshd -t` i całą listę kont, a przy błędzie przywraca plik,
+- dopisuje `garage-deploy` do istniejącej linii `AllowUsers`, zachowując pozostałe konta. Sprawdza `sshd -t` i całą listę kont, a po przeładowaniu także to, czy sshd odpowiada. Przy błędzie przywraca plik i uruchamia sshd ponownie. Jeśli portu SSH nie trzyma wyłącznie `ssh.service` (np. działa `ssh.socket`), nie przeładowuje sshd, tylko wypisuje polecenie do ręcznego wykonania,
 - nie rusza konta `claude`, usługi `claude-rc` ani nginx.
 
 Kopie zmienionych plików są w `/root/garage-setup-backup`. **Nie zamykaj bieżącego połączenia SSH, dopóki nie zalogujesz się w drugim oknie.**

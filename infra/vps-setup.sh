@@ -31,7 +31,7 @@ echo "== 1/6 Sprawdzenie serwera (tylko odczyt)"
 [ "$(id -u)" = 0 ] || die "Uruchom przez sudo: sudo bash $0"
 case "$SESSION_USER" in claude | dawid | root | "$DEPLOY_USER") die "SESSION_USER=$SESSION_USER: sesja blaszaków ma mieć własne konto." ;; esac
 missing=''
-for cmd in git openssl ssh-keygen adduser ss sudo visudo sshd flock curl; do
+for cmd in git openssl ssh-keygen adduser ss sudo visudo sshd ssh-keyscan flock curl; do
   command -v "$cmd" >/dev/null || missing="$missing $cmd"
 done
 [ -z "$missing" ] || die "Brakuje programów:$missing. Zainstaluj: sudo apt install git curl openssl openssh-client adduser iproute2 sudo util-linux"
@@ -152,44 +152,7 @@ install -m 644 -o root -g root "$tmp" "$deploy_home/.ssh/authorized_keys"
 rm -f "$tmp"
 ok "restrict + command=, sudo tylko dla $APP_DIR/deploy.sh"
 
-echo "== 5/6 AllowUsers w sshd"
-before=$(sshd_users)
-if [ -z "$before" ]; then
-  warn "sshd nie ma AllowUsers. Nie dodaję go, bo odciąłby pozostałe konta."
-elif grep -qx "$DEPLOY_USER" <<<"$before"; then
-  ok "$DEPLOY_USER już jest: $(paste -sd' ' <<<"$before")"
-else
-  files=(/etc/ssh/sshd_config)
-  for f in /etc/ssh/sshd_config.d/*.conf; do
-    if [ -f "$f" ]; then files+=("$f"); fi
-  done
-  matches=$(grep -liE '^[[:space:]]*AllowUsers[[:space:]=]' "${files[@]}" || true)
-  file=${matches%%$'\n'*}
-  [ -n "$file" ] || die "Nie znalazłem pliku z AllowUsers. sshd bez zmian."
-  backup="$BACKUP_DIR/$(basename "$file").$STAMP"
-  cp -p "$file" "$backup"
-  restore_sshd() {
-    cat "$backup" > "$file"
-    die "$1 Przywróciłem $file."
-  }
-  # Adds one word to the first AllowUsers line; nothing else in the file changes.
-  tmp=$(mktemp)
-  sed -E "0,/^[[:space:]]*AllowUsers[[:space:]=]/I s/^([[:space:]]*AllowUsers[[:space:]=]+)/\1$DEPLOY_USER /I" "$file" > "$tmp"
-  cat "$tmp" > "$file"
-  rm -f "$tmp"
-  sshd -t || restore_sshd "sshd -t zgłosił błąd."
-  [ "$(sshd_users)" = "$(printf '%s\n%s\n' "$before" "$DEPLOY_USER" | sort -u)" ] \
-    || restore_sshd "Lista AllowUsers po zmianie jest inna niż oczekiwana."
-  ok "sshd -t bez błędów, AllowUsers: $(sshd_users | paste -sd' ')"
-  if systemctl is-active --quiet ssh.service; then
-    systemctl reload ssh.service || restore_sshd "Przeładowanie sshd nie powiodło się."
-    ok "sshd przeładowany, kopia: $backup"
-  else
-    warn "ssh.service nie działa jako usługa systemd. Przeładuj sshd ręcznie. Kopia: $backup"
-  fi
-fi
-
-echo "== 6/6 Kod projektu w $PROJECT_DIR"
+echo "== 5/6 Kod projektu w $PROJECT_DIR"
 if [ -d "$PROJECT_DIR/.git" ]; then
   ok "już pobrany, bez zmian"
 elif [ -e "$PROJECT_DIR" ] && [ -n "$(ls -A "$PROJECT_DIR")" ]; then
@@ -198,6 +161,97 @@ else
   sudo -H -u "$SESSION_USER" git clone -q "https://github.com/$GH_REPO.git" "$PROJECT_DIR"
   ok "pobrany"
 fi
+
+echo "== 6/6 AllowUsers w sshd"
+# Never aborts the script, so a problem here does not hide the report and the secrets.
+# A plain reload is not safe everywhere: on this VPS sshd once died on SIGHUP with
+# "Cannot bind any address". So: check first, verify after, and start sshd again on failure.
+sshd_failed=0
+sshd_answers() { # does a real sshd greet us on its port?
+  local host
+  for host in 127.0.0.1 ::1 "$ip"; do
+    if ssh-keyscan -T 3 -p "$ssh_port" "$host" 2>/dev/null | grep . >/dev/null; then return 0; fi
+  done
+  return 1
+}
+sshd_answers_soon() {
+  for _ in 1 2 3 4 5; do
+    if sshd_answers; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+# Prints why a reload would be risky, or nothing when sshd alone owns its port.
+sshd_reload_risk() {
+  local pid owners
+  if systemctl is-active --quiet ssh.socket; then echo "port trzyma ssh.socket"; return; fi
+  if ! systemctl is-active --quiet ssh.service; then echo "ssh.service nie działa"; return; fi
+  pid=$(systemctl show ssh.service -p MainPID --value)
+  owners=$(ss -Hltnp "sport = :$ssh_port" | grep -o 'pid=[0-9]*' | sort -u || true)
+  if [ "$owners" != "pid=$pid" ]; then echo "port $ssh_port trzyma też inny proces niż ssh.service"; fi
+}
+add_allow_user() {
+  local before files f matches file backup tmp risk
+  before=$(sshd_users)
+  if [ -z "$before" ]; then
+    warn "sshd nie ma AllowUsers. Nie dodaję go, bo odciąłby pozostałe konta."
+    return 0
+  elif grep -qx "$DEPLOY_USER" <<<"$before"; then
+    ok "$DEPLOY_USER już jest w konfiguracji: $(paste -sd' ' <<<"$before")"
+    return 0
+  elif ! sshd_answers; then
+    warn "sshd nie odpowiada na porcie $ssh_port już teraz. Najpierw napraw SSH, niczego nie zmieniam."
+    return 1
+  fi
+  files=(/etc/ssh/sshd_config)
+  for f in /etc/ssh/sshd_config.d/*.conf; do
+    if [ -f "$f" ]; then files+=("$f"); fi
+  done
+  matches=$(grep -liE '^[[:space:]]*AllowUsers[[:space:]=]' "${files[@]}" || true)
+  file=${matches%%$'\n'*}
+  if [ -z "$file" ]; then
+    warn "Nie znalazłem pliku z AllowUsers. sshd bez zmian."
+    return 1
+  fi
+  backup="$BACKUP_DIR/$(basename "$file").$STAMP"
+  cp -p "$file" "$backup"
+  # Adds one word to the first AllowUsers line; nothing else in the file changes.
+  tmp=$(mktemp)
+  sed -E "0,/^[[:space:]]*AllowUsers[[:space:]=]/I s/^([[:space:]]*AllowUsers[[:space:]=]+)/\1$DEPLOY_USER /I" "$file" > "$tmp"
+  cat "$tmp" > "$file"
+  rm -f "$tmp"
+  if ! sshd -t || [ "$(sshd_users)" != "$(printf '%s\n%s\n' "$before" "$DEPLOY_USER" | sort -u)" ]; then
+    cat "$backup" > "$file"
+    warn "Nowa konfiguracja nie przeszła kontroli. Przywróciłem $file, sshd nie był ruszany."
+    return 1
+  fi
+  ok "sshd -t bez błędów, AllowUsers: $(sshd_users | paste -sd' ') (kopia: $backup)"
+
+  risk=$(sshd_reload_risk)
+  if [ -n "$risk" ]; then
+    warn "Nie przeładowuję sshd: $risk. Zmiana jest zapisana, ale jeszcze nie działa."
+    warn "Mając otwarte drugie okno SSH, wykonaj: sudo systemctl restart ssh.service"
+    warn "Potem sprawdź logowanie w nowym oknie. Powrót: sudo cp -p $backup $file"
+    return 1
+  fi
+  if systemctl reload ssh.service && sshd_answers_soon; then
+    ok "sshd przeładowany i odpowiada na porcie $ssh_port"
+    return 0
+  fi
+  warn "Przeładowanie sshd nie powiodło się. Przywracam $file i uruchamiam sshd ponownie."
+  journalctl -u ssh.service -n 15 --no-pager 2>/dev/null || true
+  cat "$backup" > "$file"
+  systemctl reset-failed ssh.service || true
+  systemctl restart ssh.service || true
+  if sshd_answers_soon; then
+    warn "sshd znów działa ze starą konfiguracją. $DEPLOY_USER nie może się jeszcze logować."
+  else
+    warn "SSHD NIE ODPOWIADA. NIE ZAMYKAJ OTWARTYCH OKIEN SSH i nie restartuj VPS."
+    warn "Sprawdź: sudo sshd -t; sudo systemctl status ssh.service ssh.socket; sudo ss -ltnp"
+  fi
+  return 1
+}
+add_allow_user || sshd_failed=1
 
 have() { if command -v "$1" >/dev/null; then echo tak; else echo nie; fi; }
 if docker compose version >/dev/null 2>&1 && docker info >/dev/null 2>&1; then docker_state=działa; else docker_state='brak lub nie działa'; fi
@@ -227,3 +281,7 @@ VPS_SSH_KEY      cała zawartość pliku: sudo cat ${KEY_DIR}/id_ed25519
 Nie zamykaj tego połączenia SSH, dopóki nie zalogujesz się w drugim oknie.
 Dalej: docs/WDROZENIE.md.
 REPORT
+if [ "$sshd_failed" = 1 ]; then
+  warn "Krok 6 (AllowUsers) nie jest dokończony, szczegóły wyżej. Pozostałe kroki są gotowe."
+  exit 1
+fi
