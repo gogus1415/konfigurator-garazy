@@ -1,7 +1,7 @@
 name: Deploy (VPS)
 
 # Runs only after CI passed on main. Builds the image, pushes it to GHCR and
-# deploys it to /opt/garage on the VPS. Never touches nginx or other services.
+# asks the VPS to run it. Never touches nginx, other services or server files.
 on:
   workflow_run:
     workflows: [CI]
@@ -49,7 +49,7 @@ jobs:
 
       - name: Image tag
         id: tag
-        run: echo "tag=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+        run: echo "tag=$(git rev-parse HEAD | cut -c1-12)" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -82,20 +82,14 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
-      - name: Copy compose and deploy script to /opt/garage
-        env:
-          TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
-        run: |
-          scp -i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes \
-            infra/compose.yml infra/deploy.sh "$TARGET:/opt/garage/"
-
+      # The key can only start /opt/garage/deploy.sh (root-owned, installed by hand with
+      # infra/vps-setup.sh). It takes the tag and the registry token on stdin, nothing else.
+      # compose.yml, deploy.sh and .env on the server are never written from here.
       - name: Deploy
         env:
           TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
           TAG: ${{ steps.tag.outputs.tag }}
-          GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # The registry token goes over stdin, never on a command line.
-          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes "$TARGET" \
-            "docker login ghcr.io -u '$GHCR_USER' --password-stdin >/dev/null && cd /opt/garage && chmod +x deploy.sh && IMAGE_TAG='$TAG' ./deploy.sh; rc=\$?; docker logout ghcr.io >/dev/null; exit \$rc"
+          printf '%s\n%s\n' "$TAG" "$GHCR_TOKEN" \
+            | ssh -T -i ~/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$TARGET"

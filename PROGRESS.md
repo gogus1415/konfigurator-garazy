@@ -49,8 +49,8 @@ Statyczne demo (bez API, zapytania zapisywane w przeglądarce): https://gogus141
 
 ## Czeka na Dawida
 
-- **Wdrożenie na VPS** (instrukcja krok po kroku: `docs/WDROZENIE.md`): użytkownik `garage-deploy` i katalog `/opt/garage`, plik `/opt/garage/.env` (wzór `infra/env.example`), sekrety GitHub `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`. Do tego czasu workflow „Deploy (VPS)” kończy się komunikatem o brakujących sekretach (to oczekiwane).
-- **Domena i nginx**: wybór domeny (np. subdomena), certyfikat i dodanie bloku `infra/nginx/garage.conf` do istniejącego nginx (ręcznie, CI tego nie robi).
+- **Wdrożenie na VPS** (`docs/WDROZENIE.md`, kroki 1–6): Docker, skrypt `infra/vps-setup.sh`, cztery sekrety w GitHubie, nginx i certyfikat dla `zlozgaraz.pl`. Do tego czasu workflow „Deploy (VPS)” kończy się komunikatem o brakujących sekretach (to oczekiwane).
+- **DNS** `zlozgaraz.pl` i `www` w panelu VPSDime.
 - **SMTP** do powiadomień e-mail (host, użytkownik, hasło, nadawca) i adres, na który mają przychodzić zapytania demo.
 - **Konto admina** po pierwszym wdrożeniu: `NEW_PASSWORD='…' node dist/cli.js create-admin <e-mail>` (komenda w `docs/WDROZENIE.md`).
 - **Szkic umowy powierzenia** (`docs/UMOWA-POWIERZENIA-SZKIC.md`) do przejrzenia przez prawnika.
