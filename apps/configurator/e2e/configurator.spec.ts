@@ -162,3 +162,25 @@ test('builds a kennel and a garage with a side canopy', async ({ page }) => {
   await expect(page.getByTestId('spec')).toContainText('wiata');
   expect(errors).toEqual([]);
 });
+
+for (const [name, size] of Object.entries({
+  'narrow phone': { width: 320, height: 568 },
+  'phone held sideways': { width: 844, height: 390 },
+})) {
+  test(`layout fits a ${name}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile', 'phone layouts only');
+    await page.setViewportSize(size);
+    await ready(page);
+    for (const step of ['openings', 'summary']) {
+      await page.getByTestId(`tab-${step}`).click();
+      await expect(page.getByTestId(`tab-${step}`)).toHaveAttribute('aria-selected', 'true');
+      // The step tabs scroll inside their own strip; the page itself must not move sideways.
+      const app = await page
+        .locator('.app')
+        .evaluate((e) => ({ inner: e.scrollWidth, outer: e.clientWidth, left: e.scrollLeft }));
+      expect(app.inner).toBeLessThanOrEqual(app.outer);
+      expect(app.left).toBe(0);
+    }
+    await expect(page.getByTestId('cta-inquiry')).toBeInViewport({ ratio: 1 });
+  });
+}
