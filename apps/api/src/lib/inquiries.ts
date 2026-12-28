@@ -51,7 +51,8 @@ export async function createInquiry(
     // Serialise numbering per tenant.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${tenant.id}))`);
     const r = await tx.execute<{ next: number }>(
-      sql`select coalesce(max(seq), 0) + 1 as next from inquiries where tenant_id = ${tenant.id}`,
+      sql`select coalesce(max(seq), 0) + 1 as next from inquiries
+          where tenant_id = ${tenant.id} and demo_session is null`,
     );
     const seq = Number(r.rows[0]?.next ?? 1);
     const number = inquiryNumber(tenant.inquiryPrefix, year, seq);

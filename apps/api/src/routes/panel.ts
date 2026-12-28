@@ -1,7 +1,21 @@
 import { createReadStream } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import { and, count, desc, eq, gte, ilike, lt, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { applyAdjustments, billOfMaterials, price } from '@garage/pricing';
@@ -10,6 +24,7 @@ import {
   files,
   inquiries,
   inquiryEvents,
+  sessions,
   tenants,
   users,
   type PriceAdjustment,
@@ -21,11 +36,12 @@ import {
   consumePasswordReset,
   createPasswordReset,
   createSession,
-  destroySession,
   requireUser,
   sessionUser,
   setSessionCookie,
+  type SessionUser,
 } from '../lib/auth';
+import { copyToDemoSession, findOwnInquiry, ownInquiryIds, seedDemoSession } from '../lib/demo';
 import { findTenantById, findTenantBySlug, priceListFor, toPublicTenant } from '../lib/tenants';
 import { toCsv } from '../lib/csv';
 
@@ -82,12 +98,20 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
     return t;
   }
 
-  async function loadInquiry(tenantId: string, id: string) {
+  /** Inquiries the user may see. Every inquiry query in this file must go through it. */
+  function visible(tenantId: string, u: SessionUser): SQL {
+    return and(
+      eq(inquiries.tenantId, tenantId),
+      u.role === 'demo' ? eq(inquiries.demoSession, u.sessionId) : isNull(inquiries.demoSession),
+    )!;
+  }
+
+  async function loadInquiry(tenantId: string, u: SessionUser, id: string) {
     if (!uuid.safeParse(id).success) return null;
     const [row] = await db
       .select()
       .from(inquiries)
-      .where(and(eq(inquiries.id, id), eq(inquiries.tenantId, tenantId)))
+      .where(and(eq(inquiries.id, id), visible(tenantId, u)))
       .limit(1);
     return row ?? null;
   }
@@ -102,13 +126,22 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
       if (!body.success) return reply.code(400).send({ error: 'invalid' });
       const u = await checkPassword(db, body.data.email, body.data.password);
       if (!u) return reply.code(401).send({ error: 'invalid_credentials' });
-      setSessionCookie(reply, await createSession(db, u.id), env.COOKIE_SECURE);
+      await purgeExpiredSessions(deps);
+      const session = await createSession(db, u);
+      if (u.role === 'demo') {
+        const t = u.tenantId ? await findTenantById(db, u.tenantId) : null;
+        if (t) {
+          await seedDemoSession(db, t, u.id, session.id);
+          for (const id of ownInquiryIds(req)) await copyToDemoSession(deps, t.id, id, session.id);
+        }
+      }
+      setSessionCookie(reply, session.token, env.COOKIE_SECURE, u.role);
       return { ok: true };
     },
   );
 
   app.post('/api/panel/auth/logout', async (req, reply) => {
-    await destroySession(db, req.cookies[SESSION_COOKIE]);
+    if (req.user) await endSessions(deps, [req.user.sessionId]);
     void reply.clearCookie(SESSION_COOKIE, { path: '/' });
     return { ok: true };
   });
@@ -139,7 +172,13 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
         const [u] = await db
           .select({ id: users.id, email: users.email })
           .from(users)
-          .where(eq(sql`lower(${users.email})`, email.data.email.toLowerCase()))
+          // The demo login is shared, so nobody may take it over by changing its password.
+          .where(
+            and(
+              eq(sql`lower(${users.email})`, email.data.email.toLowerCase()),
+              ne(users.role, 'demo'),
+            ),
+          )
           .limit(1);
         if (u) {
           const token = await createPasswordReset(db, u.id);
@@ -170,6 +209,24 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
     },
   );
 
+  /** Demo login: show an inquiry the visitor sent from another device. */
+  app.post(
+    '/api/panel/demo/own-inquiry',
+    { preHandler: requireUser, config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } },
+    async (req, reply) => {
+      const u = req.user!;
+      if (u.role !== 'demo' || !u.tenantId) return reply.code(403).send({ error: 'forbidden' });
+      const body = z
+        .object({ number: z.string().trim().min(3).max(40), email: z.string().trim().max(200) })
+        .safeParse(req.body);
+      if (!body.success) return reply.code(400).send({ error: 'invalid' });
+      const src = await findOwnInquiry(db, u.tenantId, body.data.number, body.data.email);
+      const id = src && (await copyToDemoSession(deps, u.tenantId, src, u.sessionId));
+      if (!id) return reply.code(404).send({ error: 'not_found' });
+      return { id };
+    },
+  );
+
   /* -------------------------- inquiries ------------------------- */
 
   app.get('/api/panel/tenant', { preHandler: requireUser }, async (req, reply) => {
@@ -178,8 +235,8 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
     return toPublicTenant(t);
   });
 
-  function filters(tenantId: string, q: z.infer<typeof listQuery>): SQL {
-    const conds: SQL[] = [eq(inquiries.tenantId, tenantId)];
+  function filters(tenantId: string, u: SessionUser, q: z.infer<typeof listQuery>): SQL {
+    const conds: SQL[] = [visible(tenantId, u)];
     if (q.status) conds.push(eq(inquiries.status, q.status));
     if (q.from) conds.push(gte(inquiries.createdAt, new Date(`${q.from}T00:00:00`)));
     if (q.to)
@@ -204,7 +261,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
     if (!t) return;
     const q = listQuery.safeParse(req.query);
     if (!q.success) return reply.code(400).send({ error: 'invalid' });
-    const where = filters(t.id, q.data);
+    const where = filters(t.id, req.user!, q.data);
     const [rows, [total], counts] = await Promise.all([
       db
         .select({
@@ -228,7 +285,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
       db
         .select({ status: inquiries.status, n: count() })
         .from(inquiries)
-        .where(eq(inquiries.tenantId, t.id))
+        .where(visible(t.id, req.user!))
         .groupBy(inquiries.status),
     ]);
     return {
@@ -248,7 +305,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
     const rows = await db
       .select()
       .from(inquiries)
-      .where(filters(t.id, { ...q.data, page: 1, pageSize: 1 }))
+      .where(filters(t.id, req.user!, { ...q.data, page: 1, pageSize: 1 }))
       .orderBy(desc(inquiries.createdAt))
       .limit(10_000);
     const pl = await priceListFor(db, t.id);
@@ -337,7 +394,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
   app.get('/api/panel/inquiries/:id', { preHandler: requireUser }, async (req, reply) => {
     const t = await scope(req, reply);
     if (!t) return;
-    const r = await loadInquiry(t.id, (req.params as { id: string }).id);
+    const r = await loadInquiry(t.id, req.user!, (req.params as { id: string }).id);
     if (!r) return reply.code(404).send({ error: 'not_found' });
     const [events, fileRows, pl] = await Promise.all([
       db
@@ -387,7 +444,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
   app.patch('/api/panel/inquiries/:id/status', { preHandler: requireUser }, async (req, reply) => {
     const t = await scope(req, reply);
     if (!t) return;
-    const r = await loadInquiry(t.id, (req.params as { id: string }).id);
+    const r = await loadInquiry(t.id, req.user!, (req.params as { id: string }).id);
     if (!r) return reply.code(404).send({ error: 'not_found' });
     const body = z.object({ status: inquiryStatusSchema }).safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
@@ -410,7 +467,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
   app.post('/api/panel/inquiries/:id/notes', { preHandler: requireUser }, async (req, reply) => {
     const t = await scope(req, reply);
     if (!t) return;
-    const r = await loadInquiry(t.id, (req.params as { id: string }).id);
+    const r = await loadInquiry(t.id, req.user!, (req.params as { id: string }).id);
     if (!r) return reply.code(404).send({ error: 'not_found' });
     const body = z.object({ text: z.string().trim().min(1).max(5000) }).safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid' });
@@ -429,7 +486,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
     async (req, reply) => {
       const t = await scope(req, reply);
       if (!t) return;
-      const r = await loadInquiry(t.id, (req.params as { id: string }).id);
+      const r = await loadInquiry(t.id, req.user!, (req.params as { id: string }).id);
       if (!r) return reply.code(404).send({ error: 'not_found' });
       const body = adjustmentBody.safeParse(req.body);
       if (!body.success) return reply.code(400).send({ error: 'invalid' });
@@ -457,7 +514,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
       const t = await scope(req, reply);
       if (!t) return;
       const { id, fileId } = req.params as { id: string; fileId: string };
-      const r = await loadInquiry(t.id, id);
+      const r = await loadInquiry(t.id, req.user!, id);
       if (!r || !uuid.safeParse(fileId).success)
         return reply.code(404).send({ error: 'not_found' });
       const [f] = await db
@@ -484,7 +541,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
   app.get('/api/panel/inquiries/:id/export', { preHandler: requireUser }, async (req, reply) => {
     const t = await scope(req, reply);
     if (!t) return;
-    const r = await loadInquiry(t.id, (req.params as { id: string }).id);
+    const r = await loadInquiry(t.id, req.user!, (req.params as { id: string }).id);
     if (!r) return reply.code(404).send({ error: 'not_found' });
     const events = await db
       .select({
@@ -519,9 +576,16 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
   app.delete('/api/panel/inquiries/:id', { preHandler: requireUser }, async (req, reply) => {
     const t = await scope(req, reply);
     if (!t) return;
-    const r = await loadInquiry(t.id, (req.params as { id: string }).id);
+    const r = await loadInquiry(t.id, req.user!, (req.params as { id: string }).id);
     if (!r) return reply.code(404).send({ error: 'not_found' });
-    await deleteInquiries(deps, [r.id]);
+    // Copies shown to demo visitors go together with the original.
+    const copies = r.demoSession
+      ? []
+      : await db
+          .select({ id: inquiries.id })
+          .from(inquiries)
+          .where(and(eq(inquiries.tenantId, t.id), eq(inquiries.number, r.number)));
+    await deleteInquiries(deps, [...new Set([r.id, ...copies.map((c) => c.id)])]);
     req.log.info({ inquiry: r.number, tenant: t.slug }, 'inquiry deleted');
     return { ok: true };
   });
@@ -540,6 +604,31 @@ export async function deleteInquiries(deps: AppDeps, ids: string[]) {
       fileRows.map((f) => rm(path.join(deps.env.UPLOAD_DIR, f.path), { force: true })),
     );
   }
+}
+
+/** Ends sessions together with the sample data (and uploaded photos) of demo logins. */
+export async function endSessions(deps: AppDeps, ids: string[]) {
+  if (ids.length === 0) return;
+  const own = await deps.db
+    .select({ id: inquiries.id })
+    .from(inquiries)
+    .where(inArray(inquiries.demoSession, ids));
+  await deleteInquiries(
+    deps,
+    own.map((o) => o.id),
+  );
+  await deps.db.delete(sessions).where(inArray(sessions.id, ids));
+}
+
+export async function purgeExpiredSessions(deps: AppDeps) {
+  const old = await deps.db
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(lt(sessions.expiresAt, new Date()));
+  await endSessions(
+    deps,
+    old.map((o) => o.id),
+  );
 }
 
 /** Deletes inquiries older than each tenant's retention period. Returns the number removed. */

@@ -1,11 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { createDb } from './db/client';
-import { tenants } from './db/schema';
+import { tenants, users } from './db/schema';
 import { upsertUser } from './db/seed';
 
 const USAGE = `Użycie:
   node dist/cli.js create-admin <email>             (hasło z env NEW_PASSWORD)
-  node dist/cli.js create-user <tenant> <email>     (hasło z env NEW_PASSWORD)`;
+  node dist/cli.js create-user <tenant> <email>     (hasło z env NEW_PASSWORD)
+  node dist/cli.js create-demo <tenant> <email>     (hasło z env NEW_PASSWORD)`;
 
 export async function main(argv: string[]) {
   const [cmd, a, b] = argv;
@@ -26,13 +27,28 @@ export async function main(argv: string[]) {
       console.log(`Administrator ${a} gotowy.`);
       return 0;
     }
-    if (cmd === 'create-user' && a && b) {
+    if ((cmd === 'create-user' || cmd === 'create-demo') && a && b) {
+      const role = cmd === 'create-demo' ? 'demo' : 'producer';
       const [t] = await db.select({ id: tenants.id }).from(tenants).where(eq(tenants.slug, a));
       if (!t) {
         console.error(`Nie ma tenanta ${a}.`);
         return 1;
       }
-      await upsertUser(db, { email: b, password, tenantId: t.id, role: 'producer' });
+      const [existing] = await db
+        .select({ tenantId: users.tenantId, role: users.role })
+        .from(users)
+        .where(eq(users.email, b.toLowerCase()));
+      if (existing && (existing.tenantId !== t.id || existing.role !== role)) {
+        console.error(`Adres ${b} należy do innego konta.`);
+        return 1;
+      }
+      await upsertUser(db, {
+        email: b,
+        password,
+        tenantId: t.id,
+        role,
+        name: role === 'demo' ? 'Demo' : '',
+      });
       console.log(`Użytkownik ${b} (${a}) gotowy.`);
       return 0;
     }

@@ -40,6 +40,16 @@ Zakładka **Cennik**: ceny za m² ścian i dachu wg blachy, dopłaty za wykończ
 
 Zakładka **Konta** → e-mail, imię, hasło startowe (min. 12 znaków). Przekaż hasło osobnym kanałem; producent może ustawić własne przez „Nie pamiętam hasła”.
 
+### Konto demo do pokazywania
+
+Ten sam formularz u producenta `demo`, z zaznaczonym **Konto demo**. Adres nie musi istnieć (np. `demo@zlozgaraz.pl`), ten sam login możesz dać wielu osobom:
+
+- każde logowanie zaczyna od świeżego zestawu przykładowych zapytań; zmiany widzi tylko ta osoba i znikają po wylogowaniu lub po 24 godzinach,
+- zapytanie wysłane z konfiguratora w tej samej przeglądarce samo pojawia się na liście, a wysłane z innego urządzenia – po podaniu numeru i e-maila,
+- prawdziwych zapytań konto demo nie widzi, a hasło zmienia tylko administrator (ponowne dodanie tego samego adresu z nowym hasłem).
+
+Z serwera to samo robi `cli.js create-demo demo <e-mail>` (hasło w `NEW_PASSWORD`).
+
 ## 6. Osadzenie na stronie producenta (1 min)
 
 ```html

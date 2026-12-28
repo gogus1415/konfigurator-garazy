@@ -5,6 +5,7 @@ import { Login } from './views/Login';
 import { Reset } from './views/Reset';
 import { InquiryList } from './views/InquiryList';
 import { InquiryDetail } from './views/InquiryDetail';
+import { DemoNotice } from './components/DemoNotice';
 import { TopBar } from './components/TopBar';
 import { AdminTenant, AdminTenants } from './views/Admin';
 
@@ -47,6 +48,7 @@ export function App() {
   return (
     <div className="app">
       <TopBar me={me} tenant={tenant} onTenant={chooseTenant} onLogout={() => setMe(null)} />
+      {me.user.role === 'demo' && me.tenant && <DemoNotice tenant={me.tenant.slug} />}
       <main className="main" key={tenant ?? ''}>
         {route.path[0] === 'admin' && me.user.role === 'admin' ? (
           route.path[1] ? (

@@ -45,6 +45,33 @@ test('inquiry from the configurator appears in the producer panel', async ({ pag
   expect(errors).toEqual([]);
 });
 
+// A prospect tries the product: own order in the configurator, then the shared demo login.
+test('visitor finds their own order on the demo account', async ({ page }) => {
+  await page.goto('/?tenant=demo');
+  await page.getByTestId('tab-summary').click();
+  await page.getByTestId('cta-inquiry').click();
+  await page.fill('#f-name', 'Moje Zamówienie');
+  await page.fill('#f-phone', '600 700 800');
+  await page.fill('#f-email', 'moje@example.test');
+  await page.fill('#f-postalCode', '34-600');
+  await page.getByTestId('consent').check();
+  await page.getByTestId('submit-inquiry').click();
+  const number = (await page.getByTestId('inquiry-number').textContent())?.trim() ?? '';
+
+  await page.goto('/panel/');
+  await page.fill('#email', 'pokaz@stalgar-demo.test');
+  await page.fill('#password', 'e2e-haslo-demo-12345');
+  await page.getByRole('button', { name: 'Zaloguj się' }).click();
+  await expect(page.getByLabel('Konto demo')).toBeVisible();
+  const table = page.getByTestId('inquiry-table');
+  await expect(table).toContainText('SD-DEMO-01');
+  // Real inquiries (the one from the first test) stay hidden.
+  await expect(table).not.toContainText('Klient Testowy');
+  await table.getByText(number).click();
+  await expect(page.getByText('Moje Zamówienie')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Zrzut konfiguracji' })).toBeVisible();
+});
+
 // Android without WebXR: Scene Viewer downloads the model itself, so it needs a public URL.
 test('AR on Android opens Scene Viewer with a downloadable model', async ({ page, request }) => {
   await page.addInitScript(() => {

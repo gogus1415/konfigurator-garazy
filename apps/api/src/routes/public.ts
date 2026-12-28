@@ -18,6 +18,7 @@ import {
   isSelfContainedGlb,
   storeArModel,
 } from '../lib/ar-models';
+import { rememberForDemo } from '../lib/demo';
 import { createInquiry } from '../lib/inquiries';
 import { findTenantById, findTenantBySlug, priceListFor, toPublicTenant } from '../lib/tenants';
 import { shortCode } from '../lib/tokens';
@@ -156,6 +157,10 @@ export async function publicRoutes(app: FastifyInstance, deps: AppDeps) {
         },
         t,
         input,
+      );
+      // A failure here only affects the demo account, never the customer's submission.
+      await rememberForDemo(deps, req, reply, t.id, created.id).catch((err: unknown) =>
+        req.log.error({ err }, 'demo copy failed'),
       );
       return reply.code(201).send({ number: created.number });
     },

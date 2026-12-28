@@ -57,7 +57,7 @@ export function exportUrl(inquiryId: string) {
 }
 
 export interface Me {
-  user: { email: string; name: string; role: 'producer' | 'admin' };
+  user: { email: string; name: string; role: 'producer' | 'admin' | 'demo' };
   tenant: { slug: string; name: string } | null;
   tenants: { slug: string; name: string }[];
 }

@@ -4,7 +4,7 @@ import { priceListSchema, publicTenantSchema } from '@garage/shared';
 import demo from '@garage/shared/tenants/demo.json';
 import demoPrices from '@garage/shared/tenants/demo-prices.json';
 import type { Db } from './client';
-import { catalogs, priceLists, tenants, users } from './schema';
+import { catalogs, priceLists, tenants, users, type UserRole } from './schema';
 
 /** Creates or refreshes the fictional `demo` tenant (brand "Stalgar – demo"). */
 export async function seedDemoTenant(db: Db, notifyEmails: string[] = []): Promise<string> {
@@ -43,7 +43,7 @@ export async function upsertUser(
     email: string;
     password: string;
     tenantId: string | null;
-    role: 'producer' | 'admin';
+    role: UserRole;
     name?: string;
   },
 ) {
