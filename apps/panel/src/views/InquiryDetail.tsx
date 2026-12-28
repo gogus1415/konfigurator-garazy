@@ -1,21 +1,34 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, FileDown, Mail, Phone, Trash2 } from 'lucide-react';
-import { INQUIRY_STATUSES, type InquiryStatus, type PublicTenant } from '@garage/shared';
-import { api, exportUrl, fileUrl, type Detail, type InquiryEvent, type Price } from '../lib/api';
-import { formatDateTime, formatMoney, formatNum, STATUS_LABEL } from '../lib/format';
+import { ArrowLeft, FileDown, FileText, Mail, Phone, Trash2 } from 'lucide-react';
+import {
+  INQUIRY_STATUSES,
+  type InquiryStatus,
+  type PublicTenant,
+  type QuoteStatus,
+} from '@garage/shared';
+import {
+  api,
+  exportUrl,
+  fileUrl,
+  loadTenant,
+  type Detail,
+  type InquiryEvent,
+  type Price,
+} from '../lib/api';
+import {
+  formatAmount,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  formatNum,
+  QUOTE_STATUS_LABEL,
+  STATUS_LABEL,
+} from '../lib/format';
 import { navigate } from '../lib/router';
+import { QuoteBadge } from '../components/StatusBadge';
 import { Viewer3D } from '../components/Viewer3D';
 
 const ICON = { size: 20, strokeWidth: 1.75 } as const;
-
-let tenantCache: Promise<PublicTenant> | null = null;
-function loadTenant() {
-  tenantCache ??= api<PublicTenant>('/tenant').catch((e: unknown) => {
-    tenantCache = null;
-    throw e;
-  });
-  return tenantCache;
-}
 
 export function InquiryDetail({ id }: { id: string }) {
   const [d, setD] = useState<Detail | null>(null);
@@ -58,7 +71,7 @@ export function InquiryDetail({ id }: { id: string }) {
   const remove = async () => {
     if (
       !window.confirm(
-        `Usunąć zapytanie ${inquiry.number} wraz z danymi klienta, zdjęciami i historią? Tej operacji nie można cofnąć.`,
+        `Usunąć zapytanie ${inquiry.number} wraz z danymi klienta, zdjęciami, historią${d.quotes.length ? ' oraz ofertami i zamówieniami' : ''}? Tej operacji nie można cofnąć.`,
       )
     )
       return;
@@ -153,6 +166,8 @@ export function InquiryDetail({ id }: { id: string }) {
         </div>
 
         <aside className="detail__side">
+          <Offers inquiryId={id} quotes={d.quotes} currency={tenant.catalog.currency} />
+
           <section className="card">
             <h2>Klient</h2>
             <p className="contact__name">{c.name}</p>
@@ -193,6 +208,66 @@ export function InquiryDetail({ id }: { id: string }) {
         </aside>
       </div>
     </div>
+  );
+}
+
+function Offers({
+  inquiryId,
+  quotes,
+  currency,
+}: {
+  inquiryId: string;
+  quotes: Detail['quotes'];
+  currency: 'PLN' | 'EUR';
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const create = async () => {
+    setBusy(true);
+    setError(false);
+    try {
+      const { id } = await api<{ id: string }>('/quotes', { method: 'POST', json: { inquiryId } });
+      navigate(`/quotes/${id}`);
+    } catch {
+      setError(true);
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card">
+      <h2>Oferty dla klienta</h2>
+      {quotes.length > 0 && (
+        <ul className="offers">
+          {quotes.map((q) => (
+            <li key={q.id}>
+              <a href={`#/quotes/${q.id}`}>
+                <span className="num">{q.orderNumber ?? q.number}</span>
+                <span className="num">{formatAmount(q.gross, currency)}</span>
+              </a>
+              <span className="offers__meta">
+                <QuoteBadge status={q.status} />
+                <span className="muted small num">{formatDate(q.createdAt)}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button
+        type="button"
+        className={`btn btn--block${quotes.length ? '' : ' btn--primary'}`}
+        disabled={busy}
+        onClick={() => void create()}
+        data-testid="create-quote"
+      >
+        <FileText {...ICON} aria-hidden />
+        {quotes.length ? 'Kolejna oferta' : 'Przygotuj ofertę'}
+      </button>
+      {error && (
+        <p className="error" role="alert">
+          Nie udało się utworzyć oferty.
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -404,6 +479,13 @@ function describeEvent(e: InquiryEvent): string {
     }
     case 'export':
       return 'Eksport danych klienta';
+    case 'quote': {
+      const number = String(e.data.number);
+      if (e.data.action === 'created') return `Nowa oferta ${number}`;
+      if (e.data.action === 'ordered')
+        return `Oferta ${number} zapisana jako zamówienie ${String(e.data.orderNumber)}`;
+      return `Oferta ${number}: ${(QUOTE_STATUS_LABEL[e.data.action as QuoteStatus] ?? '').toLowerCase()}`;
+    }
   }
 }
 

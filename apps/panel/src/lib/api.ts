@@ -1,4 +1,15 @@
-import type { Contact, GarageConfig, InquiryStatus, PublicTenant, SpecRow } from '@garage/shared';
+import type {
+  Contact,
+  GarageConfig,
+  InquiryStatus,
+  PublicTenant,
+  QuoteData,
+  QuoteItem,
+  QuoteSettings,
+  QuoteStatus,
+  SpecRow,
+  Theme,
+} from '@garage/shared';
 
 export class ApiError extends Error {
   constructor(
@@ -11,8 +22,25 @@ export class ApiError extends Error {
 }
 
 let adminTenant: string | null = null;
+let tenantCache: Promise<PublicTenant> | null = null;
 export function setAdminTenant(slug: string | null) {
+  if (slug !== adminTenant) tenantCache = null;
   adminTenant = slug;
+}
+
+/** Catalog and look of the current producer, loaded once. */
+export function loadTenant(): Promise<PublicTenant> {
+  const request = (tenantCache ??= api<PublicTenant>('/tenant'));
+  request.catch(() => {
+    if (tenantCache === request) tenantCache = null;
+  });
+  return request;
+}
+
+/** Call after changing the logo or colours: the top bar and open views load them again. */
+export function brandChanged() {
+  tenantCache = null;
+  window.dispatchEvent(new Event('panel:brand'));
 }
 
 function withTenant(path: string) {
@@ -54,6 +82,10 @@ export function csvUrl(params: URLSearchParams) {
 
 export function exportUrl(inquiryId: string) {
   return withTenant(`/api/panel/inquiries/${inquiryId}/export`);
+}
+
+export function pdfUrl(quoteId: string, download = false) {
+  return withTenant(`/api/panel/quotes/${quoteId}/pdf${download ? '?download=1' : ''}`);
 }
 
 export interface Me {
@@ -114,7 +146,7 @@ export interface Price {
 
 export interface InquiryEvent {
   id: number;
-  type: 'created' | 'status' | 'note' | 'price' | 'export';
+  type: 'created' | 'status' | 'note' | 'price' | 'export' | 'quote';
   data: Record<string, unknown>;
   createdAt: string;
   user: string | null;
@@ -141,7 +173,49 @@ export interface Detail {
     width: number;
     height: number;
   }[];
+  quotes: QuoteListItem[];
   price: Price | null;
+}
+
+export interface QuoteListItem {
+  id: string;
+  number: string;
+  orderNumber: string | null;
+  status: QuoteStatus;
+  gross: number;
+  createdAt: string;
+}
+
+export interface QuoteListResult {
+  items: (QuoteListItem & { name: string })[];
+  currency: 'PLN' | 'EUR';
+  total: number;
+  page: number;
+  pageSize: number;
+  counts: Partial<Record<QuoteStatus, number>>;
+}
+
+export interface Quote {
+  id: string;
+  number: string;
+  orderNumber: string | null;
+  status: QuoteStatus;
+  data: QuoteData;
+  config: GarageConfig | null;
+  currency: 'PLN' | 'EUR';
+  inquiry: { id: string; number: string } | null;
+  hasRenders: boolean;
+  hasSitePhoto: boolean;
+  /** Saved lines from the settings. */
+  items: QuoteItem[];
+}
+
+export interface CompanySettings {
+  brandName: string;
+  accent: string;
+  logo: Theme['logo'];
+  quote: QuoteSettings;
+  slug: string;
 }
 
 export type { PublicTenant };

@@ -1,4 +1,4 @@
-import type { InquiryStatus } from '@garage/shared';
+import type { InquiryStatus, QuoteStatus } from '@garage/shared';
 
 export const STATUS_LABEL: Record<InquiryStatus, string> = {
   new: 'Nowe',
@@ -6,6 +6,13 @@ export const STATUS_LABEL: Record<InquiryStatus, string> = {
   quoted: 'Wycenione',
   ordered: 'Zamówione',
   rejected: 'Odrzucone',
+};
+
+export const QUOTE_STATUS_LABEL: Record<QuoteStatus, string> = {
+  draft: 'Szkic',
+  sent: 'Wysłana',
+  ordered: 'Zamówienie',
+  rejected: 'Odrzucona',
 };
 
 const dateFmt = new Intl.DateTimeFormat('pl-PL', {
@@ -30,6 +37,17 @@ export function formatMoney(v: number, currency: 'PLN' | 'EUR') {
     currency,
     maximumFractionDigits: 0,
   }).format(v);
+}
+
+/** With grosze, for amounts that end up on documents. */
+export function formatAmount(v: number, currency: 'PLN' | 'EUR') {
+  return new Intl.NumberFormat('pl-PL', { style: 'currency', currency }).format(v);
+}
+
+/** "1 234,5" → 1234.5; null when it is not a number. */
+export function parseNum(s: string): number | null {
+  const clean = s.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
+  return /^-?\d*\.?\d+$|^-?\d+\.$/.test(clean) ? Number(clean) : null;
 }
 
 export function formatNum(v: number, digits = 2) {

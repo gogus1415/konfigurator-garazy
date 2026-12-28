@@ -1,21 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import {
-  and,
-  count,
-  desc,
-  eq,
-  gte,
-  ilike,
-  inArray,
-  isNull,
-  lt,
-  ne,
-  or,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
+import { and, count, desc, eq, gte, ilike, inArray, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { applyAdjustments, billOfMaterials, price } from '@garage/pricing';
@@ -24,6 +10,7 @@ import {
   files,
   inquiries,
   inquiryEvents,
+  quotes,
   sessions,
   tenants,
   users,
@@ -42,7 +29,10 @@ import {
   type SessionUser,
 } from '../lib/auth';
 import { copyToDemoSession, findOwnInquiry, ownInquiryIds, seedDemoSession } from '../lib/demo';
-import { findTenantById, findTenantBySlug, priceListFor, toPublicTenant } from '../lib/tenants';
+import { brandFor } from '../lib/brand';
+import { tenantScope, visibleInquiries } from '../lib/scope';
+import { deleteQuotes } from './quotes';
+import { findTenantById, priceListFor, toPublicTenant } from '../lib/tenants';
 import { toCsv } from '../lib/csv';
 
 const loginBody = z.object({ email: z.string().trim().max(200), password: z.string().max(200) });
@@ -78,40 +68,14 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
     req.user = await sessionUser(db, req.cookies[SESSION_COOKIE]);
   });
 
-  /** Tenant the request acts on: the user's own; an admin picks one with ?tenant=. */
-  async function scope(req: FastifyRequest, reply: FastifyReply) {
-    const u = req.user!;
-    if (u.role === 'admin') {
-      const slug = (req.query as { tenant?: string }).tenant;
-      const t = slug ? await findTenantBySlug(db, slug) : null;
-      if (!t) {
-        void reply.code(400).send({ error: 'tenant_required' });
-        return null;
-      }
-      return t;
-    }
-    const t = u.tenantId ? await findTenantById(db, u.tenantId) : null;
-    if (!t) {
-      void reply.code(403).send({ error: 'forbidden' });
-      return null;
-    }
-    return t;
-  }
-
-  /** Inquiries the user may see. Every inquiry query in this file must go through it. */
-  function visible(tenantId: string, u: SessionUser): SQL {
-    return and(
-      eq(inquiries.tenantId, tenantId),
-      u.role === 'demo' ? eq(inquiries.demoSession, u.sessionId) : isNull(inquiries.demoSession),
-    )!;
-  }
+  const scope = (req: FastifyRequest, reply: FastifyReply) => tenantScope(db, req, reply);
 
   async function loadInquiry(tenantId: string, u: SessionUser, id: string) {
     if (!uuid.safeParse(id).success) return null;
     const [row] = await db
       .select()
       .from(inquiries)
-      .where(and(eq(inquiries.id, id), visible(tenantId, u)))
+      .where(and(eq(inquiries.id, id), visibleInquiries(tenantId, u)))
       .limit(1);
     return row ?? null;
   }
@@ -232,11 +196,12 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
   app.get('/api/panel/tenant', { preHandler: requireUser }, async (req, reply) => {
     const t = await scope(req, reply);
     if (!t) return;
-    return toPublicTenant(t);
+    const brand = await brandFor(db, t, req.user!);
+    return toPublicTenant({ ...t, theme: { ...t.theme, logo: brand.logo, accent: brand.accent } });
   });
 
   function filters(tenantId: string, u: SessionUser, q: z.infer<typeof listQuery>): SQL {
-    const conds: SQL[] = [visible(tenantId, u)];
+    const conds: SQL[] = [visibleInquiries(tenantId, u)];
     if (q.status) conds.push(eq(inquiries.status, q.status));
     if (q.from) conds.push(gte(inquiries.createdAt, new Date(`${q.from}T00:00:00`)));
     if (q.to)
@@ -285,7 +250,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
       db
         .select({ status: inquiries.status, n: count() })
         .from(inquiries)
-        .where(visible(t.id, req.user!))
+        .where(visibleInquiries(t.id, req.user!))
         .groupBy(inquiries.status),
     ]);
     return {
@@ -396,7 +361,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
     if (!t) return;
     const r = await loadInquiry(t.id, req.user!, (req.params as { id: string }).id);
     if (!r) return reply.code(404).send({ error: 'not_found' });
-    const [events, fileRows, pl] = await Promise.all([
+    const [events, fileRows, pl, offers] = await Promise.all([
       db
         .select({
           id: inquiryEvents.id,
@@ -421,6 +386,18 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
         .from(files)
         .where(eq(files.inquiryId, r.id)),
       priceListFor(db, t.id),
+      db
+        .select({
+          id: quotes.id,
+          number: quotes.number,
+          orderNumber: quotes.orderNumber,
+          status: quotes.status,
+          grossCents: quotes.grossCents,
+          createdAt: quotes.createdAt,
+        })
+        .from(quotes)
+        .where(eq(quotes.inquiryId, r.id))
+        .orderBy(desc(quotes.createdAt)),
     ]);
     const lang = t.catalog.defaultLanguage;
     return {
@@ -437,6 +414,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
       spec: describeConfig(r.config, t.catalog, lang),
       events,
       files: fileRows,
+      quotes: offers.map(({ grossCents, ...q }) => ({ ...q, gross: grossCents / 100 })),
       price: priced(t, r, pl),
     };
   });
@@ -551,6 +529,16 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
       })
       .from(inquiryEvents)
       .where(eq(inquiryEvents.inquiryId, r.id));
+    const offers = await db
+      .select({
+        number: quotes.number,
+        orderNumber: quotes.orderNumber,
+        status: quotes.status,
+        createdAt: quotes.createdAt,
+        content: quotes.data,
+      })
+      .from(quotes)
+      .where(eq(quotes.inquiryId, r.id));
     await db
       .insert(inquiryEvents)
       .values({ inquiryId: r.id, userId: req.user!.id, type: 'export', data: {} });
@@ -568,6 +556,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
         contact: r.contact,
         config: r.config,
       },
+      offers,
       history: events.filter((e) => e.type !== 'note'),
     };
   });
@@ -599,6 +588,7 @@ export async function deleteInquiries(deps: AppDeps, ids: string[]) {
       .select({ path: files.path })
       .from(files)
       .where(eq(files.inquiryId, id));
+    await deleteQuotes(deps, eq(quotes.inquiryId, id));
     await deps.db.delete(inquiries).where(eq(inquiries.id, id));
     await Promise.all(
       fileRows.map((f) => rm(path.join(deps.env.UPLOAD_DIR, f.path), { force: true })),
@@ -617,6 +607,7 @@ export async function endSessions(deps: AppDeps, ids: string[]) {
     deps,
     own.map((o) => o.id),
   );
+  await deleteQuotes(deps, inArray(quotes.demoSession, ids));
   await deps.db.delete(sessions).where(inArray(sessions.id, ids));
 }
 
@@ -643,6 +634,12 @@ export async function applyRetention(deps: AppDeps): Promise<number> {
   await deleteInquiries(
     deps,
     old.map((o) => o.id),
+  );
+  // Offers written without an inquiry hold customer data too.
+  await deleteQuotes(
+    deps,
+    sql`${quotes.inquiryId} is null and ${quotes.createdAt} < now() - make_interval(months =>
+      (select ${tenants.retentionMonths} from ${tenants} where ${tenants.id} = ${quotes.tenantId}))`,
   );
   return old.length;
 }

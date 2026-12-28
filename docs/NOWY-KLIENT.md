@@ -13,7 +13,7 @@ Zakładka **Ustawienia i wygląd**:
 - **Prefiks numerów** – np. `BN` → zapytania `BN-2027-0001`.
 - **E-maile do powiadomień** – gdzie trafiają nowe zapytania.
 - **Domeny** – strony, na których producent osadzi konfigurator (`https://www.blachy-nowak.pl`). Inne domeny nie wyświetlą ramki.
-- **Wygląd** – nazwa marki, kolor akcentu (przyciski, aktywne elementy), tła, krój pisma, logo (adres pliku SVG/PNG albo `data:image/svg+xml,...`). Jeśli biały tekst na akcencie ma za mały kontrast, konfigurator sam przyciemni kolor przycisków (WCAG AA).
+- **Wygląd** – nazwa marki, kolor akcentu (przyciski, aktywne elementy), tła, krój pisma, logo (przycisk „Wgraj logo”: PNG, JPG, WebP lub SVG do 8 MB). Jeśli biały tekst na akcencie ma za mały kontrast, konfigurator sam przyciemni kolor przycisków (WCAG AA).
 - **Przechowywanie zapytań** – domyślnie 24 miesiące, potem zapytania i zdjęcia są usuwane automatycznie.
 
 ## 3. Katalog (5 min)
@@ -49,6 +49,8 @@ Ten sam formularz u producenta `demo`, z zaznaczonym **Konto demo**. Adres nie m
 - prawdziwych zapytań konto demo nie widzi, a hasło zmienia tylko administrator (ponowne dodanie tego samego adresu z nowym hasłem).
 
 Z serwera to samo robi `cli.js create-demo demo <e-mail>` (hasło w `NEW_PASSWORD`).
+
+Po zalogowaniu producent uzupełnia zakładkę **Firma** (logo, NIP, konto, warunki), z której powstają oferty PDF: `OFERTY.md`.
 
 ## 6. Osadzenie na stronie producenta (1 min)
 

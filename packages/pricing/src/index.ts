@@ -8,3 +8,5 @@ export type {
   LineCategory,
 } from './price.js';
 export { estimateDistanceKm, locate, ROAD_FACTOR } from './distance.js';
+export { quoteLinesFromPrice, buildingName } from './quote-lines.js';
+export type { QuoteLineOptions } from './quote-lines.js';

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   bigserial,
   boolean,
   index,
@@ -18,6 +19,9 @@ import type {
   InquiryStatus,
   Lang,
   PriceList,
+  QuoteData,
+  QuoteSettings,
+  QuoteStatus,
   Theme,
 } from '@garage/shared';
 
@@ -42,6 +46,8 @@ export const tenants = pgTable('tenants', {
   /** Inquiry number prefix, e.g. "ST" → ST-2026-0001. */
   inquiryPrefix: text('inquiry_prefix').notNull().default('Z'),
   retentionMonths: integer('retention_months').notNull().default(24),
+  /** Company details and defaults for offers; null = never edited. */
+  quoteSettings: jsonb('quote_settings').$type<QuoteSettings>(),
   active: boolean('active').notNull().default(true),
   createdAt: created(),
 });
@@ -80,6 +86,13 @@ export const users = pgTable(
   (t) => [uniqueIndex('users_email_idx').on(sql`lower(${t.email})`)],
 );
 
+/** Branding a demo visitor tries out; the producer's own settings stay untouched. */
+export interface SessionBrand {
+  logo: Theme['logo'];
+  accent: string;
+  quoteSettings: QuoteSettings;
+}
+
 export const sessions = pgTable('sessions', {
   /** sha256 of the cookie token. */
   id: text('id').primaryKey(),
@@ -87,6 +100,8 @@ export const sessions = pgTable('sessions', {
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  /** Only for demo logins. */
+  brand: jsonb('brand').$type<SessionBrand>(),
   createdAt: created(),
 });
 
@@ -155,7 +170,7 @@ export const inquiries = pgTable(
   ],
 );
 
-export type InquiryEventType = 'created' | 'status' | 'note' | 'price' | 'export';
+export type InquiryEventType = 'created' | 'status' | 'note' | 'price' | 'export' | 'quote';
 
 export const inquiryEvents = pgTable(
   'inquiry_events',
@@ -172,7 +187,46 @@ export const inquiryEvents = pgTable(
   (t) => [index('inquiry_events_inquiry_idx').on(t.inquiryId)],
 );
 
-export type FileKind = 'screenshot' | 'site_photo';
+export const quotes = pgTable(
+  'quotes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    /** null = offer written for a customer who did not use the configurator. */
+    inquiryId: uuid('inquiry_id').references(() => inquiries.id, { onDelete: 'cascade' }),
+    demoSession: text('demo_session').references(() => sessions.id, { onDelete: 'cascade' }),
+    number: text('number').notNull(),
+    seq: integer('seq').notNull(),
+    /** Given when the offer is first saved as an order, and kept afterwards. */
+    orderNumber: text('order_number'),
+    orderSeq: integer('order_seq'),
+    orderedAt: timestamp('ordered_at', { withTimezone: true }),
+    status: text('status').$type<QuoteStatus>().notNull().default('draft'),
+    data: jsonb('data').$type<QuoteData>().notNull(),
+    /** The design shown on the optional pages. */
+    config: jsonb('config').$type<GarageConfig>(),
+    /** Denormalised for the list: customer name and amount due in 1/100. */
+    name: text('name').notNull().default(''),
+    grossCents: bigint('gross_cents', { mode: 'number' }).notNull().default(0),
+    createdAt: created(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('quotes_tenant_seq_idx')
+      .on(t.tenantId, t.seq)
+      .where(sql`${t.demoSession} is null`),
+    uniqueIndex('quotes_tenant_order_seq_idx')
+      .on(t.tenantId, t.orderSeq)
+      .where(sql`${t.demoSession} is null`),
+    index('quotes_tenant_created_idx').on(t.tenantId, t.createdAt),
+    index('quotes_inquiry_idx').on(t.inquiryId),
+    index('quotes_demo_idx').on(t.demoSession),
+  ],
+);
+
+export type FileKind = 'screenshot' | 'site_photo' | 'quote_front' | 'quote_back';
 
 export const files = pgTable(
   'files',
@@ -182,6 +236,8 @@ export const files = pgTable(
       .notNull()
       .references(() => tenants.id, { onDelete: 'cascade' }),
     inquiryId: uuid('inquiry_id').references(() => inquiries.id, { onDelete: 'cascade' }),
+    /** Pictures of the design rendered for an offer. */
+    quoteId: uuid('quote_id').references(() => quotes.id, { onDelete: 'cascade' }),
     kind: text('kind').$type<FileKind>().notNull(),
     /** Path relative to UPLOAD_DIR. */
     path: text('path').notNull(),
@@ -191,5 +247,5 @@ export const files = pgTable(
     height: integer('height').notNull(),
     createdAt: created(),
   },
-  (t) => [index('files_inquiry_idx').on(t.inquiryId)],
+  (t) => [index('files_inquiry_idx').on(t.inquiryId), index('files_quote_idx').on(t.quoteId)],
 );

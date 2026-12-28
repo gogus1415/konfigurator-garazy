@@ -1,5 +1,6 @@
 // Bundles the API (and workspace packages) into dist/ for the Docker image.
 // Native and large runtime dependencies stay external and are installed in the image.
+import { cp } from 'node:fs/promises';
 import { build } from 'esbuild';
 
 await build({
@@ -17,6 +18,7 @@ await build({
     'pg',
     'pg-native',
     'nodemailer',
+    'pdfkit',
     'fastify',
     '@fastify/*',
     'drizzle-orm',
@@ -26,3 +28,6 @@ await build({
   },
   logLevel: 'info',
 });
+
+// Fonts embedded in the PDF offers (see src/lib/quote-pdf.ts).
+await cp('assets/fonts', 'dist/fonts', { recursive: true });

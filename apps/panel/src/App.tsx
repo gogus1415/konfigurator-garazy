@@ -7,6 +7,9 @@ import { InquiryList } from './views/InquiryList';
 import { InquiryDetail } from './views/InquiryDetail';
 import { DemoNotice } from './components/DemoNotice';
 import { TopBar } from './components/TopBar';
+import { QuoteEditor } from './views/QuoteEditor';
+import { QuoteList } from './views/QuoteList';
+import { Settings } from './views/Settings';
 import { AdminTenant, AdminTenants } from './views/Admin';
 
 export function App() {
@@ -45,9 +48,18 @@ export function App() {
     setTenant(slug);
   };
 
+  const first = route.path[0] ?? '';
+  const section = first === 'inquiries' ? '' : first;
+
   return (
     <div className="app">
-      <TopBar me={me} tenant={tenant} onTenant={chooseTenant} onLogout={() => setMe(null)} />
+      <TopBar
+        me={me}
+        tenant={tenant}
+        section={section}
+        onTenant={chooseTenant}
+        onLogout={() => setMe(null)}
+      />
       {me.user.role === 'demo' && me.tenant && <DemoNotice tenant={me.tenant.slug} />}
       <main className="main" key={tenant ?? ''}>
         {route.path[0] === 'admin' && me.user.role === 'admin' ? (
@@ -58,6 +70,12 @@ export function App() {
           )
         ) : route.path[0] === 'inquiries' && route.path[1] ? (
           <InquiryDetail id={route.path[1]} />
+        ) : first === 'quotes' && route.path[1] ? (
+          <QuoteEditor key={route.path[1]} id={route.path[1]} />
+        ) : first === 'quotes' ? (
+          <QuoteList query={route.query} />
+        ) : first === 'settings' ? (
+          <Settings demo={me.user.role === 'demo'} />
         ) : (
           <InquiryList query={route.query} />
         )}
