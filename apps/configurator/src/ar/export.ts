@@ -68,6 +68,15 @@ export async function exportUsdz(root: Object3D): Promise<Blob> {
   return new Blob([data as Uint8Array<ArrayBuffer>], { type: 'model/vnd.usdz+zip' });
 }
 
+/** Android phone without WebXR AR: only Scene Viewer can show the model on the ground. */
+export async function needsSceneViewer(): Promise<boolean> {
+  if (!/android/i.test(navigator.userAgent)) return false;
+  const xr = (
+    navigator as Navigator & { xr?: { isSessionSupported(mode: string): Promise<boolean> } }
+  ).xr;
+  return !(await xr?.isSessionSupported('immersive-ar').catch(() => false));
+}
+
 export const isIOS = () =>
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

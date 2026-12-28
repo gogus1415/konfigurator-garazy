@@ -76,6 +76,25 @@ export async function loadShortConfig(code: string): Promise<GarageConfig | null
   }
 }
 
+/**
+ * Upload the exported model for Android Scene Viewer, which cannot read `blob:` URLs.
+ * Returns a temporary public URL, or null when it is not available (static demo, no https).
+ */
+export async function uploadArModel(tenant: string, glb: Blob): Promise<string | null> {
+  if (STATIC_DEMO || !window.isSecureContext) return null;
+  try {
+    const r = await json<{ path: string }>(`/api/public/tenants/${tenant}/ar-models`, {
+      method: 'POST',
+      headers: { 'content-type': 'model/gltf-binary' },
+      body: glb,
+      signal: AbortSignal.timeout(20_000),
+    });
+    return new URL(`${API_URL}${r.path}`, window.location.origin).toString();
+  } catch {
+    return null;
+  }
+}
+
 export interface InquiryResult {
   number: string;
   demo: boolean;

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -10,6 +11,13 @@ import {
   validateConfig,
 } from '@garage/shared';
 import { shortConfigs } from '../db/schema';
+import {
+  AR_MODEL_MAX_BYTES,
+  AR_MODEL_MIME,
+  findArModel,
+  isSelfContainedGlb,
+  storeArModel,
+} from '../lib/ar-models';
 import { createInquiry } from '../lib/inquiries';
 import { findTenantById, findTenantBySlug, priceListFor, toPublicTenant } from '../lib/tenants';
 import { shortCode } from '../lib/tokens';
@@ -70,6 +78,41 @@ export async function publicRoutes(app: FastifyInstance, deps: AppDeps) {
     if (!row) return reply.code(404).send({ error: 'not_found' });
     const t = await findTenantById(db, row.tenantId);
     return { tenant: t?.slug ?? null, config: row.config };
+  });
+
+  // Android Scene Viewer: the browser uploads the exported GLB and gets a temporary public URL.
+  app.addContentTypeParser(AR_MODEL_MIME, { parseAs: 'buffer' }, (_req, body, done) =>
+    done(null, body),
+  );
+
+  app.post(
+    '/api/public/tenants/:slug/ar-models',
+    {
+      bodyLimit: AR_MODEL_MAX_BYTES,
+      config: {
+        rateLimit: { max: deps.env.AR_MODEL_RATE_LIMIT, timeWindow: '1 hour' },
+      },
+    },
+    async (req, reply) => {
+      const t = await activeTenant((req.params as { slug: string }).slug);
+      if (!t) return reply.code(404).send({ error: 'not_found' });
+      if (!Buffer.isBuffer(req.body) || !isSelfContainedGlb(req.body))
+        return reply.code(400).send({ error: 'invalid' });
+      const name = await storeArModel(req.body, deps.env.UPLOAD_DIR);
+      if (!name) return reply.code(503).send({ error: 'storage_full' });
+      return reply.code(201).send({ path: `/api/public/ar-models/${name}` });
+    },
+  );
+
+  app.get('/api/public/ar-models/:name', async (req, reply) => {
+    const file = await findArModel((req.params as { name: string }).name, deps.env.UPLOAD_DIR);
+    const body = file && (await readFile(file).catch(() => null));
+    if (!body) return reply.code(404).send({ error: 'not_found' });
+    return reply
+      .header('content-type', AR_MODEL_MIME)
+      .header('cache-control', 'public, max-age=3600')
+      .header('x-robots-tag', 'noindex')
+      .send(body);
   });
 
   app.post(
