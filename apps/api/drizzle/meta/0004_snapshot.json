@@ -33,13 +33,9 @@
         "catalogs_tenant_id_tenants_id_fk": {
           "name": "catalogs_tenant_id_tenants_id_fk",
           "tableFrom": "catalogs",
-          "columnsFrom": [
-            "tenant_id"
-          ],
+          "columnsFrom": ["tenant_id"],
           "tableTo": "tenants",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -159,39 +155,27 @@
         "files_tenant_id_tenants_id_fk": {
           "name": "files_tenant_id_tenants_id_fk",
           "tableFrom": "files",
-          "columnsFrom": [
-            "tenant_id"
-          ],
+          "columnsFrom": ["tenant_id"],
           "tableTo": "tenants",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "files_inquiry_id_inquiries_id_fk": {
           "name": "files_inquiry_id_inquiries_id_fk",
           "tableFrom": "files",
-          "columnsFrom": [
-            "inquiry_id"
-          ],
+          "columnsFrom": ["inquiry_id"],
           "tableTo": "inquiries",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "files_quote_id_quotes_id_fk": {
           "name": "files_quote_id_quotes_id_fk",
           "tableFrom": "files",
-          "columnsFrom": [
-            "quote_id"
-          ],
+          "columnsFrom": ["quote_id"],
           "tableTo": "quotes",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -396,26 +380,18 @@
         "inquiries_tenant_id_tenants_id_fk": {
           "name": "inquiries_tenant_id_tenants_id_fk",
           "tableFrom": "inquiries",
-          "columnsFrom": [
-            "tenant_id"
-          ],
+          "columnsFrom": ["tenant_id"],
           "tableTo": "tenants",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "inquiries_demo_session_sessions_id_fk": {
           "name": "inquiries_demo_session_sessions_id_fk",
           "tableFrom": "inquiries",
-          "columnsFrom": [
-            "demo_session"
-          ],
+          "columnsFrom": ["demo_session"],
           "tableTo": "sessions",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -490,26 +466,18 @@
         "inquiry_events_inquiry_id_inquiries_id_fk": {
           "name": "inquiry_events_inquiry_id_inquiries_id_fk",
           "tableFrom": "inquiry_events",
-          "columnsFrom": [
-            "inquiry_id"
-          ],
+          "columnsFrom": ["inquiry_id"],
           "tableTo": "inquiries",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "inquiry_events_user_id_users_id_fk": {
           "name": "inquiry_events_user_id_users_id_fk",
           "tableFrom": "inquiry_events",
-          "columnsFrom": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
           "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "set null"
         }
@@ -554,13 +522,9 @@
         "password_resets_user_id_users_id_fk": {
           "name": "password_resets_user_id_users_id_fk",
           "tableFrom": "password_resets",
-          "columnsFrom": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
           "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -600,13 +564,9 @@
         "price_lists_tenant_id_tenants_id_fk": {
           "name": "price_lists_tenant_id_tenants_id_fk",
           "tableFrom": "price_lists",
-          "columnsFrom": [
-            "tenant_id"
-          ],
+          "columnsFrom": ["tenant_id"],
           "tableTo": "tenants",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -680,26 +640,18 @@
         "quote_events_quote_id_quotes_id_fk": {
           "name": "quote_events_quote_id_quotes_id_fk",
           "tableFrom": "quote_events",
-          "columnsFrom": [
-            "quote_id"
-          ],
+          "columnsFrom": ["quote_id"],
           "tableTo": "quotes",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "quote_events_user_id_users_id_fk": {
           "name": "quote_events_user_id_users_id_fk",
           "tableFrom": "quote_events",
-          "columnsFrom": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
           "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "set null"
         }
@@ -918,39 +870,27 @@
         "quotes_tenant_id_tenants_id_fk": {
           "name": "quotes_tenant_id_tenants_id_fk",
           "tableFrom": "quotes",
-          "columnsFrom": [
-            "tenant_id"
-          ],
+          "columnsFrom": ["tenant_id"],
           "tableTo": "tenants",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "quotes_inquiry_id_inquiries_id_fk": {
           "name": "quotes_inquiry_id_inquiries_id_fk",
           "tableFrom": "quotes",
-          "columnsFrom": [
-            "inquiry_id"
-          ],
+          "columnsFrom": ["inquiry_id"],
           "tableTo": "inquiries",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "quotes_demo_session_sessions_id_fk": {
           "name": "quotes_demo_session_sessions_id_fk",
           "tableFrom": "quotes",
-          "columnsFrom": [
-            "demo_session"
-          ],
+          "columnsFrom": ["demo_session"],
           "tableTo": "sessions",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -1002,13 +942,9 @@
         "sessions_user_id_users_id_fk": {
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
-          "columnsFrom": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
           "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -1054,13 +990,9 @@
         "short_configs_tenant_id_tenants_id_fk": {
           "name": "short_configs_tenant_id_tenants_id_fk",
           "tableFrom": "short_configs",
-          "columnsFrom": [
-            "tenant_id"
-          ],
+          "columnsFrom": ["tenant_id"],
           "tableTo": "tenants",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -1161,9 +1093,7 @@
       "uniqueConstraints": {
         "tenants_slug_unique": {
           "name": "tenants_slug_unique",
-          "columns": [
-            "slug"
-          ],
+          "columns": ["slug"],
           "nullsNotDistinct": false
         }
       },
@@ -1243,13 +1173,9 @@
         "users_tenant_id_tenants_id_fk": {
           "name": "users_tenant_id_tenants_id_fk",
           "tableFrom": "users",
-          "columnsFrom": [
-            "tenant_id"
-          ],
+          "columnsFrom": ["tenant_id"],
           "tableTo": "tenants",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
