@@ -12,8 +12,10 @@ Logo i kolor widać też w konfiguratorze dla klientów (zmiana pojawia się w c
    Bez zapytania: **Oferty → Nowa oferta**. Projekt 3D dodaje się, wklejając link z konfiguratora.
 2. Popraw pozycje. Rabat wpisz w % lub zł albo wpisz od razu **cenę końcową**, a rabat się policzy.
 3. Zaznacz, co ma być w dokumencie: zdjęcie na pierwszej stronie, strona z wizualizacją 3D, rysunek z wymiarami, specyfikacja, zdjęcie z działki klienta, miejsce na podpis.
-4. **Podgląd**, potem **Wyślij PDF** (telefon: e-mail, WhatsApp i inne aplikacje) albo **Pobierz PDF** (komputer). Zmiany zapisują się same.
-5. **Zapisz jako zamówienie**: dokument dostaje numer zamówienia i blokuje się przed zmianami, a zapytanie ma status „Zamówione”.
+4. **Podgląd**, **Pobierz PDF** albo na telefonie **Wyślij PDF** (e-mail, WhatsApp i inne aplikacje). Żaden z tych przycisków nie zmienia statusu. Zmiany treści zapisują się same.
+5. Status zmieniasz głównym przyciskiem na dole albo klikając krok u góry: **Szkic → Gotowa do wysłania → Wysłana → Zamówienie**. Można pominąć krok i można się cofnąć. Jest też „Klient odrzucił ofertę”.
+6. Wysłaną ofertę można dalej poprawiać i oznaczyć jako wysłaną ponownie. **Historia** pokazuje każdy krok: datę, osobę i kwotę.
+7. **Zapisz jako zamówienie**: dokument dostaje numer zamówienia i blokuje się przed zmianami, a zapytanie ma status „Zamówione”.
 
 ## Dobrze wiedzieć
 

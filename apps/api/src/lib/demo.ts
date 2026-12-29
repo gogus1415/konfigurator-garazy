@@ -12,7 +12,15 @@ import {
 } from '@garage/shared';
 import type { AppDeps } from '../app';
 import type { Db } from '../db/client';
-import { files, inquiries, inquiryEvents, quotes, users, type PriceAdjustment } from '../db/schema';
+import {
+  files,
+  inquiries,
+  inquiryEvents,
+  quoteEvents,
+  quotes,
+  users,
+  type PriceAdjustment,
+} from '../db/schema';
 import { SESSION_COOKIE, sessionUser } from './auth';
 import { DEMO_SETTINGS } from './brand';
 import { warsawDate } from './quote-pdf';
@@ -250,7 +258,19 @@ export async function seedDemoSession(
           };
         }),
     );
-    await tx.insert(quotes).values(offers);
+    const saved = await tx.insert(quotes).values(offers).returning();
+    await tx.insert(quoteEvents).values(
+      saved.flatMap((q) => {
+        const from = q.createdAt.getTime();
+        const sentAt = new Date(from + ((q.orderedAt?.getTime() ?? now) - from) / 4);
+        const e = { quoteId: q.id, userId, grossCents: q.grossCents };
+        return [
+          { ...e, action: 'created' as const, createdAt: q.createdAt },
+          { ...e, action: 'sent' as const, createdAt: sentAt },
+          ...(q.orderedAt ? [{ ...e, action: 'ordered' as const, createdAt: q.orderedAt }] : []),
+        ];
+      }),
+    );
   });
 }
 

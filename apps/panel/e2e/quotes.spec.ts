@@ -57,6 +57,24 @@ test('logo, offer with a final price, PDF and order', async ({ page }) => {
   expect(pdf.toString('latin1').match(/\/Filter \/DCTDecode/g)!.length).toBeGreaterThanOrEqual(2);
   if (process.env.PDF_OUT) await download.saveAs(process.env.PDF_OUT);
 
+  // Downloading changes nothing; every step is a separate, recorded decision.
+  const steps = page.getByTestId('quote-steps');
+  const history = page.getByTestId('quote-history').locator('li');
+  const current = steps.locator('[aria-current=step]');
+  const bar = page.locator('.quote__actions');
+  await expect(current).toHaveText(/Szkic/);
+  await bar.getByRole('button', { name: 'Gotowa do wysłania' }).click();
+  await expect(current).toHaveText(/Gotowa do wysłania/);
+  await bar.getByRole('button', { name: 'Oznacz jako wysłaną' }).click();
+  await expect(current).toHaveText(/Wysłana/);
+  await page.fill('#q-final', '23500');
+  await page.locator('#q-final').press('Enter');
+  await expect(history.first()).toContainText(/Zmieniona treść.*23\s?500,00/);
+  await steps.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await shot(page, 'offer-sent');
+  await page.getByRole('button', { name: 'Oznacz jako wysłaną ponownie' }).click();
+  await expect(history).toHaveCount(5);
+
   await page.getByRole('button', { name: 'Zapisz jako zamówienie' }).click();
   await expect(page.getByRole('heading', { name: /^Zamówienie SD-Z-/ })).toBeVisible();
   await expect(page.locator('#q-final')).toBeDisabled();

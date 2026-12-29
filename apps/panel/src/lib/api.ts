@@ -195,6 +195,15 @@ export interface QuoteListResult {
   counts: Partial<Record<QuoteStatus, number>>;
 }
 
+export interface QuoteEvent {
+  id: number;
+  action: 'created' | 'edited' | QuoteStatus;
+  /** Amount due at that moment; unknown for the oldest entries. */
+  gross: number | null;
+  createdAt: string;
+  user: string | null;
+}
+
 export type StatsRange = '4w' | '12w' | '12m';
 export interface Stats {
   unit: 'week' | 'month';
@@ -227,6 +236,8 @@ export interface Quote {
   hasSitePhoto: boolean;
   /** Saved lines from the settings. */
   items: QuoteItem[];
+  /** Oldest first. */
+  events: QuoteEvent[];
 }
 
 export interface CompanySettings {

@@ -240,6 +240,49 @@ describe('offers', () => {
     expect((await get(id)).orderNumber).toBe(q.orderNumber);
   });
 
+  it('keeps the history of steps, and a PDF does not change the status', async () => {
+    const r = await call('POST', '/quotes', shop, {});
+    const { id } = r.json<{ id: string }>();
+    const get = async () =>
+      (await call('GET', `/quotes/${id}`, shop)).json<{
+        status: string;
+        data: QuoteData;
+        events: { action: string; gross: number | null }[];
+      }>();
+    const actions = async () => (await get()).events.map((e) => e.action);
+    const to = (status: string) => call('PATCH', `/quotes/${id}/status`, shop, { status });
+    const priceTo = async (unitPrice: number) => {
+      const { data } = await get();
+      const lines = [{ ...data.lines[0]!, unitPrice }];
+      return call('PUT', `/quotes/${id}`, shop, { data: { ...data, lines } });
+    };
+
+    await priceTo(1000);
+    expect((await call('GET', `/quotes/${id}/pdf?download=1`, shop)).statusCode).toBe(200);
+    expect((await get()).status).toBe('draft');
+    expect(await actions()).toEqual(['created']);
+
+    await to('ready');
+    await to('sent');
+    await to('sent');
+    expect(await actions()).toEqual(['created', 'ready', 'sent']);
+
+    // Saving without a change is not an edit; a series of saves is one.
+    await call('PUT', `/quotes/${id}`, shop, { data: (await get()).data });
+    expect(await actions()).toHaveLength(3);
+    await priceTo(1100);
+    const sentGross = (await get()).events[2]!.gross!;
+    await priceTo(900);
+    const s = await get();
+    expect(s.status).toBe('sent');
+    expect(s.events.map((e) => e.action)).toEqual(['created', 'ready', 'sent', 'edited']);
+    expect(s.events[3]!.gross).toBeLessThan(sentGross);
+
+    await to('sent');
+    await to('ordered');
+    expect(await actions()).toEqual(['created', 'ready', 'sent', 'edited', 'sent', 'ordered']);
+  });
+
   it('writes an offer without an inquiry and prices a design added later', async () => {
     const id = await create();
     const q = await get(id);

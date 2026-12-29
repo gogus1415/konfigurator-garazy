@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import sharp from 'sharp';
 import { applyAdjustments, price, quoteLinesFromPrice } from '@garage/pricing';
 import {
@@ -15,7 +15,7 @@ import {
 } from '@garage/shared';
 import type { AppDeps } from '../app';
 import type { Db } from '../db/client';
-import { files, inquiries, inquiryEvents, quotes, type FileKind } from '../db/schema';
+import { files, inquiries, inquiryEvents, quoteEvents, quotes, type FileKind } from '../db/schema';
 import type { SessionUser } from './auth';
 import { brandFor } from './brand';
 import { logoBytes } from './logo';
@@ -156,6 +156,12 @@ export async function insertQuote(
         seq,
       })
       .returning();
+    await tx.insert(quoteEvents).values({
+      quoteId: row!.id,
+      userId: u.id,
+      action: 'created',
+      grossCents: row!.grossCents,
+    });
     if (q.inquiryId)
       await tx.insert(inquiryEvents).values({
         inquiryId: q.inquiryId,
@@ -167,6 +173,34 @@ export async function insertQuote(
   });
 }
 
+const lastEvent = async (db: Db | Tx, quoteId: string) =>
+  (
+    await db
+      .select()
+      .from(quoteEvents)
+      .where(eq(quoteEvents.quoteId, quoteId))
+      .orderBy(desc(quoteEvents.id))
+      .limit(1)
+  )[0];
+
+/** One history entry per round of changes: the editor saves after every pause in typing. */
+export async function recordEdit(db: Db, u: SessionUser, q: QuoteRow, grossCents: number) {
+  if (q.status === 'draft') return;
+  const last = await lastEvent(db, q.id);
+  if (last?.action === 'edited' && last.userId === u.id)
+    await db
+      .update(quoteEvents)
+      .set({ grossCents, createdAt: new Date() })
+      .where(eq(quoteEvents.id, last.id));
+  else
+    await db.insert(quoteEvents).values({
+      quoteId: q.id,
+      userId: u.id,
+      action: 'edited',
+      grossCents,
+    });
+}
+
 /** Changes the status and carries it over to the inquiry the offer answers. */
 export async function setQuoteStatus(
   db: Db,
@@ -175,7 +209,10 @@ export async function setQuoteStatus(
   q: QuoteRow,
   status: QuoteStatus,
 ): Promise<void> {
-  if (status === q.status) return;
+  // The same status again makes sense only for a corrected offer sent once more.
+  if (status === q.status) {
+    if (status !== 'sent' || (await lastEvent(db, q.id))?.action !== 'edited') return;
+  }
   await db.transaction(async (tx) => {
     const order =
       status === 'ordered' && !q.orderNumber
@@ -190,6 +227,12 @@ export async function setQuoteStatus(
       .set({ status, ...order, updatedAt: new Date() })
       .where(eq(quotes.id, q.id))
       .returning();
+    await tx.insert(quoteEvents).values({
+      quoteId: q.id,
+      userId: u.id,
+      action: status,
+      grossCents: row!.grossCents,
+    });
     if (!q.inquiryId) return;
     const [inquiry] = await tx
       .select({ status: inquiries.status })
@@ -205,9 +248,11 @@ export async function setQuoteStatus(
     const next =
       status === 'ordered'
         ? 'ordered'
-        : status === 'sent' && inquiry && ['new', 'contacted', 'ordered'].includes(inquiry.status)
+        : inquiry?.status === 'ordered' && q.status === 'ordered'
           ? 'quoted'
-          : null;
+          : status === 'sent' && inquiry && ['new', 'contacted'].includes(inquiry.status)
+            ? 'quoted'
+            : null;
     if (!next || !inquiry || inquiry.status === next) return;
     await tx
       .update(inquiries)

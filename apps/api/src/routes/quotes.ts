@@ -1,5 +1,6 @@
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { and, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -12,7 +13,7 @@ import {
   validateConfig,
 } from '@garage/shared';
 import type { AppDeps } from '../app';
-import { files, inquiries, quotes } from '../db/schema';
+import { files, inquiries, quoteEvents, quotes, users } from '../db/schema';
 import { requireUser } from '../lib/auth';
 import { brandFor, saveBrand } from '../lib/brand';
 import { storeDataUrlImage } from '../lib/images';
@@ -24,6 +25,7 @@ import {
   linesFromDesign,
   quoteFromInquiry,
   quotePdf,
+  recordEdit,
   setQuoteStatus,
   type QuoteRow,
 } from '../lib/quotes';
@@ -211,7 +213,7 @@ export async function quoteRoutes(app: FastifyInstance, deps: AppDeps) {
     const r = await load(req, reply);
     if (!r) return;
     const { t, q } = r;
-    const [renders, inquiry, { quoteSettings }] = await Promise.all([
+    const [renders, inquiry, { quoteSettings }, events] = await Promise.all([
       db.select({ n: count() }).from(files).where(eq(files.quoteId, q.id)),
       q.inquiryId
         ? db
@@ -220,6 +222,18 @@ export async function quoteRoutes(app: FastifyInstance, deps: AppDeps) {
             .where(eq(inquiries.id, q.inquiryId))
         : [],
       brandFor(db, t, req.user!),
+      db
+        .select({
+          id: quoteEvents.id,
+          action: quoteEvents.action,
+          grossCents: quoteEvents.grossCents,
+          createdAt: quoteEvents.createdAt,
+          user: users.name,
+        })
+        .from(quoteEvents)
+        .leftJoin(users, eq(users.id, quoteEvents.userId))
+        .where(eq(quoteEvents.quoteId, q.id))
+        .orderBy(quoteEvents.id),
     ]);
     const photos = q.inquiryId
       ? await db
@@ -239,6 +253,10 @@ export async function quoteRoutes(app: FastifyInstance, deps: AppDeps) {
       hasRenders: (renders[0]?.n ?? 0) > 0,
       hasSitePhoto: (photos[0]?.n ?? 0) > 0,
       items: quoteSettings.items,
+      events: events.map(({ grossCents, ...e }) => ({
+        ...e,
+        gross: grossCents === null ? null : grossCents / 100,
+      })),
     };
   });
 
@@ -276,6 +294,10 @@ export async function quoteRoutes(app: FastifyInstance, deps: AppDeps) {
         updatedAt: new Date(),
       })
       .where(eq(quotes.id, q.id));
+    const changed =
+      !isDeepStrictEqual(data, quoteDataSchema.parse(q.data)) ||
+      (config !== undefined && !isDeepStrictEqual(config, q.config));
+    if (changed) await recordEdit(db, req.user!, q, derived(data).grossCents);
     // Old pictures show another building.
     if (config !== undefined) await dropRenders(q.id);
     return { ok: true };
