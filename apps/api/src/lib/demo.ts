@@ -23,6 +23,7 @@ import {
 } from '../db/schema';
 import { SESSION_COOKIE, sessionUser } from './auth';
 import { DEMO_SETTINGS } from './brand';
+import { customerFor } from './customers';
 import { warsawDate } from './quote-pdf';
 import { derived, quoteFromInquiry } from './quotes';
 import type { TenantRecord } from './tenants';
@@ -43,7 +44,7 @@ interface Sample {
 }
 
 /** Fictional customers: example.com addresses and phone numbers no operator can assign. */
-const SAMPLES: Sample[] = [
+const RECENT: Sample[] = [
   {
     hoursAgo: 1055,
     preset: 'klasyczny',
@@ -142,12 +143,113 @@ const SAMPLES: Sample[] = [
   },
 ];
 
+/** People from the past two years; some of them came back for something else. */
+const PEOPLE = {
+  kowalski: ['Jan Kowalski', '34-600'],
+  kowalska: ['Anna Kowalska', '33-300'],
+  kowalskiP: ['Piotr Kowalski', '32-020'],
+  nowak: ['Krzysztof Nowak', '34-650'],
+  wisniewska: ['Magdalena Wiśniewska', '30-001'],
+  wojcik: ['Andrzej Wójcik', '33-380'],
+  zielinski: ['Stanisław Zieliński', '34-500'],
+  lewandowska: ['Ewa Lewandowska', '32-800'],
+  dabrowski: ['Grzegorz Dąbrowski', '34-120'],
+  mazur: ['Zofia Mazur', '33-100'],
+  krawczyk: ['Michał Krawczyk', '34-730'],
+  grabowska: ['Joanna Grabowska', '32-400'],
+  firma: ['Przykład Usługi Ogrodnicze', '33-395'],
+  marek: ['Marek Przykładowy', '34-600'],
+} as const satisfies Record<string, readonly [name: string, postalCode: string]>;
+
+type Outcome = 'ordered' | 'quoted' | 'rejected';
+/** Days ago, who, what, how it ended, and a change to the model. */
+const PAST: [number, keyof typeof PEOPLE, string, Outcome, Partial<GarageConfig>?][] = [
+  [640, 'kowalski', 'klasyczny', 'ordered'],
+  [598, 'wojcik', 'wiata-wolnostojaca', 'ordered'],
+  [561, 'mazur', 'wiata-drewno', 'rejected'],
+  [530, 'firma', 'modern-dwuspadowy', 'ordered'],
+  [488, 'nowak', 'garaz-wiatka', 'ordered'],
+  [452, 'lewandowska', 'wiata-rowery', 'quoted'],
+  [417, 'zielinski', 'klasyczny', 'ordered', { wallColor: 'ral-8017', roofColor: 'ral-8019' }],
+  [355, 'kowalska', 'wiata-przy-domu', 'ordered'],
+  [338, 'dabrowski', 'klasyczny', 'quoted', { wallColor: 'ral-9006' }],
+  [321, 'kowalski', 'wiata-drewno', 'ordered'],
+  [300, 'krawczyk', 'kojec', 'ordered'],
+  [287, 'grabowska', 'modern-plaski', 'rejected'],
+  [281, 'zielinski', 'wiata-rowery', 'ordered'],
+  [270, 'firma', 'wiata-podwojna', 'ordered'],
+  [262, 'lewandowska', 'klasyczny', 'ordered'],
+  [254, 'wisniewska', 'garaz-wiata-tyl', 'ordered'],
+  [247, 'marek', 'wiata-rowery', 'quoted'],
+  [241, 'kowalskiP', 'klasyczny', 'ordered', { wallColor: 'ral-6005' }],
+  [235, 'grabowska', 'wiata-wolnostojaca', 'ordered'],
+  [231, 'dabrowski', 'wiata-drewno', 'ordered'],
+  [226, 'wojcik', 'kojec', 'quoted'],
+  [219, 'wisniewska', 'klasyczny', 'ordered', { wallColor: 'ral-8019' }],
+  [214, 'nowak', 'wiata-rowery', 'ordered'],
+  [208, 'krawczyk', 'wiata-rowery', 'ordered'],
+  [204, 'firma', 'wiata-wolnostojaca', 'ordered'],
+  [199, 'mazur', 'klasyczny', 'ordered', { length: 6 }],
+  [193, 'kowalskiP', 'wiata-drewno', 'ordered'],
+  [187, 'dabrowski', 'garaz-wiatka', 'ordered'],
+  [178, 'mazur', 'wiata-rowery', 'quoted'],
+  [171, 'lewandowska', 'garaz-kojec', 'ordered'],
+  [158, 'zielinski', 'wiata-drewno', 'rejected'],
+  [146, 'firma', 'modern-dwuspadowy', 'ordered', { wallColor: 'ral-7016' }],
+  [133, 'grabowska', 'klasyczny', 'ordered', { wallColor: 'orzech' }],
+  [119, 'marek', 'wiata-drewno', 'ordered'],
+  [104, 'krawczyk', 'klasyczny', 'quoted'],
+  [92, 'kowalska', 'kojec', 'ordered'],
+  [83, 'kowalskiP', 'wiata-podwojna', 'ordered'],
+  [76, 'wisniewska', 'wiata-rowery', 'ordered'],
+  [69, 'wojcik', 'klasyczny', 'ordered', { wallColor: 'ral-7016', roofColor: 'ral-7016' }],
+  [61, 'zielinski', 'wiata-wolnostojaca', 'ordered'],
+  [55, 'mazur', 'garaz-kojec', 'quoted'],
+  [48, 'nowak', 'klasyczny', 'ordered', { wallColor: 'ral-3011' }],
+  [39, 'dabrowski', 'wiata-rowery', 'ordered'],
+  [33, 'kowalski', 'garaz-wiatka', 'ordered', { wallColor: 'ral-7016' }],
+  [25, 'firma', 'wiata-podwojna', 'ordered'],
+  [17, 'grabowska', 'wiata-drewno', 'ordered'],
+];
+
+const plain = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/ł/g, 'l')
+    .normalize('NFD')
+    .replace(/[^a-z ]/g, '');
+
+const HISTORY: Sample[] = PAST.map(([days, who, preset, outcome, change]) => {
+  const [name, postalCode] = PEOPLE[who];
+  return {
+    hoursAgo: days * 24 + 3,
+    preset,
+    change,
+    name,
+    // The same as in RECENT for the customer who is in both.
+    email: `${who === 'marek' ? who : plain(name).replace(/ /g, '.')}@example.com`,
+    postalCode,
+    statuses: ['contacted', 'quoted', ...(outcome === 'quoted' ? [] : [outcome])],
+  };
+});
+
+/** Oldest first, so that numbers grow with time. */
+const SAMPLES = [...HISTORY, ...RECENT].sort((a, b) => b.hoursAgo - a.hoursAgo);
+const EMAILS = [...new Set(SAMPLES.map((s) => s.email))];
+
+/** From the inquiry to the offer and to the order: days, also for an inquiry from last year. */
+const DAY = 86_400_000;
+const offerDelay = (age: number, seq: number) => Math.min(age * 0.2, (1 + (seq % 3)) * DAY);
+const orderDelay = (age: number, seq: number) => Math.min(age * 0.5, (6 + (seq % 5) * 2) * DAY);
+
 function sampleConfig(s: Sample, t: TenantRecord): GarageConfig {
   const base = t.catalog.presets.find((p) => p.id === s.preset)?.config ?? t.defaults;
   const changed = { ...base, ...s.change };
   // The catalog is editable: skip the variation when it no longer fits.
   return hasBlockingIssues(validateConfig(changed, t.catalog, 'pl')) ? base : changed;
 }
+
+const samplePhone = (i: number) => `000 000 ${101 + i}`;
 
 /** Fills a new demo login with its own copy of the sample inquiries. */
 export async function seedDemoSession(
@@ -158,13 +260,21 @@ export async function seedDemoSession(
 ): Promise<void> {
   const now = Date.now();
   await db.transaction(async (tx) => {
+    const scope = { tenantId: t.id, demoSession: sessionId };
+    const customerIds = new Map<string, string | null>();
+    for (const [i, email] of EMAILS.entries()) {
+      const s = SAMPLES.find((x) => x.email === email)!;
+      const contact = { name: s.name, email, phone: samplePhone(i), address: s.postalCode };
+      const since = new Date(now - s.hoursAgo * 3600_000);
+      customerIds.set(email, await customerFor(tx, scope, { ...contact, taxId: '' }, since));
+    }
     const rows = SAMPLES.map((s, i) => {
       const config = sampleConfig(s, t);
       const createdAt = new Date(now - s.hoursAgo * 3600_000);
       const contact = {
         name: s.name,
         email: s.email,
-        phone: `000 000 ${String(101 + i)}`,
+        phone: samplePhone(EMAILS.indexOf(s.email)),
         postalCode: s.postalCode,
         message: s.message ?? '',
         consent: true as const,
@@ -172,6 +282,7 @@ export async function seedDemoSession(
       return {
         tenantId: t.id,
         demoSession: sessionId,
+        customerId: customerIds.get(s.email),
         seq: i + 1,
         // Cannot be confused with a number the visitor got for their own inquiry.
         number: `${t.inquiryPrefix}-DEMO-${String(i + 1).padStart(2, '0')}`,
@@ -207,8 +318,7 @@ export async function seedDemoSession(
         if (note) steps.push({ type: 'note', data: { text: note } });
       }
       const start = now - s.hoursAgo * 3600_000;
-      // History spread over the first half of the time since the inquiry arrived.
-      const step = (s.hoursAgo * 3600_000) / (2 * (steps.length + 1));
+      const step = orderDelay(s.hoursAgo * 3600_000, seq) / (steps.length + 1);
       return [
         { inquiryId: id, type: 'created' as const, data: {}, createdAt: new Date(start) },
         ...steps.map((e, i) => ({
@@ -222,53 +332,55 @@ export async function seedDemoSession(
     await tx.insert(inquiryEvents).values(events);
 
     // Offers for every inquiry that was priced, and unfinished ones for those in progress, so the home page and the offers have content.
-    const offers = await Promise.all(
-      ids
-        .filter((r) => ['contacted', 'quoted', 'ordered'].includes(r.status))
-        .map(async (r) => {
-          const age = now - r.createdAt.getTime();
-          const createdAt = new Date(now - age * 0.8);
-          const orderedAt = r.status === 'ordered' ? new Date(now - age * 0.5) : null;
-          const issueDate = warsawDate(createdAt);
-          const validUntil = warsawDate(
-            new Date(createdAt.getTime() + DEMO_SETTINGS.validityDays * 86_400_000),
-          );
-          const data = {
-            ...(await quoteFromInquiry(db, t, DEMO_SETTINGS, r)),
-            issueDate,
-            validUntil,
-          };
-          const suffix = `DEMO-${String(r.seq).padStart(2, '0')}`;
-          return {
-            tenantId: t.id,
-            inquiryId: r.id,
-            demoSession: sessionId,
-            number: `${t.inquiryPrefix}-O-${suffix}`,
-            // Zero, so that the visitor's own first offer and order get number 0001.
-            seq: 0,
-            ...(orderedAt
-              ? { orderNumber: `${t.inquiryPrefix}-Z-${suffix}`, orderSeq: 0, orderedAt }
-              : {}),
-            status: orderedAt
-              ? ('ordered' as const)
-              : r.status === 'quoted'
-                ? ('sent' as const)
-                : r.seq % 2
-                  ? ('draft' as const)
-                  : ('ready' as const),
-            data,
-            ...derived(data),
-            config: r.config,
-            createdAt,
-            updatedAt: orderedAt ?? createdAt,
-          };
-        }),
-    );
+    const offers: (typeof quotes.$inferInsert)[] = [];
+    for (const r of ids) {
+      if (r.status !== 'contacted' && !SAMPLES[r.seq - 1]!.statuses?.includes('quoted')) continue;
+      const age = now - r.createdAt.getTime();
+      const createdAt = new Date(r.createdAt.getTime() + offerDelay(age, r.seq));
+      const orderedAt =
+        r.status === 'ordered' ? new Date(r.createdAt.getTime() + orderDelay(age, r.seq)) : null;
+      const issueDate = warsawDate(createdAt);
+      const validUntil = warsawDate(
+        new Date(createdAt.getTime() + DEMO_SETTINGS.validityDays * 86_400_000),
+      );
+      const data = {
+        ...(await quoteFromInquiry(tx, t, DEMO_SETTINGS, r)),
+        issueDate,
+        validUntil,
+      };
+      const suffix = `DEMO-${String(r.seq).padStart(2, '0')}`;
+      offers.push({
+        tenantId: t.id,
+        inquiryId: r.id,
+        customerId: r.customerId,
+        demoSession: sessionId,
+        number: `${t.inquiryPrefix}-O-${suffix}`,
+        // Zero, so that the visitor's own first offer and order get number 0001.
+        seq: 0,
+        ...(orderedAt
+          ? { orderNumber: `${t.inquiryPrefix}-Z-${suffix}`, orderSeq: 0, orderedAt }
+          : {}),
+        status: orderedAt
+          ? ('ordered' as const)
+          : r.status === 'rejected'
+            ? ('rejected' as const)
+            : r.status === 'quoted'
+              ? ('sent' as const)
+              : r.seq % 2
+                ? ('draft' as const)
+                : ('ready' as const),
+        data,
+        ...derived(data),
+        config: r.config,
+        createdAt,
+        updatedAt: orderedAt ?? createdAt,
+      });
+    }
     const saved = await tx.insert(quotes).values(offers).returning();
     await tx.insert(quoteEvents).values(
       saved.flatMap((q) => {
         const from = q.createdAt.getTime();
-        const sentAt = new Date(from + ((q.orderedAt?.getTime() ?? now) - from) / 4);
+        const sentAt = new Date(from + Math.min(DAY, ((q.orderedAt?.getTime() ?? now) - from) / 4));
         const e = { quoteId: q.id, userId, grossCents: q.grossCents };
         return [
           { ...e, action: 'created' as const, createdAt: q.createdAt },
@@ -281,6 +393,15 @@ export async function seedDemoSession(
                   createdAt: sentAt,
                 },
               ]),
+          ...(q.status === 'rejected'
+            ? [
+                {
+                  ...e,
+                  action: 'rejected' as const,
+                  createdAt: new Date(sentAt.getTime() + 4 * DAY),
+                },
+              ]
+            : []),
           ...(q.orderedAt ? [{ ...e, action: 'ordered' as const, createdAt: q.orderedAt }] : []),
         ];
       }),
@@ -389,10 +510,22 @@ export async function copyToDemoSession(
       .select({ seq: sql<number>`coalesce(max(${inquiries.seq}), 0)` })
       .from(inquiries)
       .where(eq(inquiries.demoSession, sessionId));
+    const customerId = await customerFor(
+      tx,
+      { tenantId, demoSession: sessionId },
+      {
+        name: src.name,
+        email: src.email,
+        phone: src.phone,
+        address: src.postalCode,
+        taxId: '',
+      },
+    );
     const [row] = await tx
       .insert(inquiries)
       .values({
         ...src,
+        customerId,
         id: undefined,
         demoSession: sessionId,
         seq: Number(last?.seq ?? 0) + 1,

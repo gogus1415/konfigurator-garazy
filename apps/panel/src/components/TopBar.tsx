@@ -10,6 +10,7 @@ const NAV = [
   ['', 'Start'],
   ['inquiries', 'Zapytania'],
   ['quotes', 'Oferty'],
+  ['customers', 'Klienci'],
   ['settings', 'Firma'],
   ['admin', 'Producenci'],
 ] as const;

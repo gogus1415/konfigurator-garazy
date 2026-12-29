@@ -132,6 +132,34 @@ export interface PriceAdjustment {
   distanceKm: number | null;
 }
 
+/** Client base of a producer. Rows appear by themselves from inquiries and offers (lib/customers.ts). */
+export const customers = pgTable(
+  'customers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    demoSession: text('demo_session').references(() => sessions.id, { onDelete: 'cascade' }),
+    name: text('name').notNull().default(''),
+    email: text('email').notNull().default(''),
+    phone: text('phone').notNull().default(''),
+    /** Last 9 digits of the phone, '' when it is too short to recognise anybody by it. */
+    phoneKey: text('phone_key').notNull().default(''),
+    address: text('address').notNull().default(''),
+    taxId: text('tax_id').notNull().default(''),
+    /** Internal, never on documents. */
+    note: text('note').notNull().default(''),
+    createdAt: created(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('customers_email_idx').on(t.tenantId, sql`lower(${t.email})`),
+    index('customers_phone_idx').on(t.tenantId, t.phoneKey),
+    index('customers_demo_idx').on(t.demoSession),
+  ],
+);
+
 export const inquiries = pgTable(
   'inquiries',
   {
@@ -139,6 +167,7 @@ export const inquiries = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenants.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'set null' }),
     number: text('number').notNull(),
     seq: integer('seq').notNull(),
     status: text('status').$type<InquiryStatus>().notNull().default('new'),
@@ -167,6 +196,7 @@ export const inquiries = pgTable(
       .on(t.demoSession, t.seq)
       .where(sql`${t.demoSession} is not null`),
     index('inquiries_tenant_created_idx').on(t.tenantId, t.createdAt),
+    index('inquiries_customer_idx').on(t.customerId),
   ],
 );
 
@@ -196,6 +226,8 @@ export const quotes = pgTable(
       .references(() => tenants.id, { onDelete: 'cascade' }),
     /** null = offer written for a customer who did not use the configurator. */
     inquiryId: uuid('inquiry_id').references(() => inquiries.id, { onDelete: 'cascade' }),
+    /** null = nothing about the customer has been written yet. */
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'set null' }),
     demoSession: text('demo_session').references(() => sessions.id, { onDelete: 'cascade' }),
     number: text('number').notNull(),
     seq: integer('seq').notNull(),
@@ -222,6 +254,7 @@ export const quotes = pgTable(
       .where(sql`${t.demoSession} is null`),
     index('quotes_tenant_created_idx').on(t.tenantId, t.createdAt),
     index('quotes_inquiry_idx').on(t.inquiryId),
+    index('quotes_customer_idx').on(t.customerId),
     index('quotes_demo_idx').on(t.demoSession),
   ],
 );

@@ -1,9 +1,9 @@
-/** Whole-number axis from 0 with at most four steps; `top` is never below 4. */
+/** Whole-number axis from 0 with at most four steps, ending just above `max`; never below 4. */
 export function countAxis(max: number): { top: number; ticks: number[] } {
   let step = 1;
   for (let base = 1; step * 4 < max; base *= 10)
     step = [base, 2 * base, 5 * base, 10 * base].find((s) => s * 4 >= max) ?? step;
-  const n = Math.max(4, Math.ceil(max / step));
+  const n = Math.max(Math.ceil(4 / step), Math.ceil(max / step));
   return { top: n * step, ticks: Array.from({ length: n + 1 }, (_, i) => i * step) };
 }
 

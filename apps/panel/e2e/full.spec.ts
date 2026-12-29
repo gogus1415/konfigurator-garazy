@@ -68,7 +68,7 @@ test('visitor finds their own order on the demo account', async ({ page }) => {
   await expect(page.getByLabel('Konto demo')).toBeVisible();
   await page.getByRole('link', { name: 'Zapytania', exact: true }).click();
   const table = page.getByTestId('inquiry-table');
-  await expect(table).toContainText('SD-DEMO-01');
+  await expect(table).toContainText('SD-DEMO-56');
   // Real inquiries (the one from the first test) stay hidden.
   await expect(table).not.toContainText('Klient Testowy');
   await table.getByText(number).click();

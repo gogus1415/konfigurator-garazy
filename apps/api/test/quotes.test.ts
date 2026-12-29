@@ -460,7 +460,7 @@ describe('isolation', () => {
     const [own] = await ctx.db.select().from(quotes).where(eq(quotes.id, linked));
     const session = eq(quotes.demoSession, own!.demoSession!);
     // Samples and the two above.
-    expect(await ctx.db.select().from(quotes).where(session)).toHaveLength(8);
+    expect(await ctx.db.select().from(quotes).where(session)).toHaveLength(54);
     await call('POST', '/auth/logout', a);
     expect(await ctx.db.select().from(quotes).where(session)).toEqual([]);
     expect(await readdir(path.dirname(path.join(ctx.uploadDir, file!.path)))).not.toContain(

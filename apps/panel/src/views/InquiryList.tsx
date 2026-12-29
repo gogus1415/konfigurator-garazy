@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
+import { Download, Search } from 'lucide-react';
 import { INQUIRY_STATUSES, TODO_STATUSES, type InquiryStatus } from '@garage/shared';
 import { api, csvUrl, type ListResult } from '../lib/api';
 import { formatDate, formatMoney, formatNum, STATUS_LABEL } from '../lib/format';
 import { navigate } from '../lib/router';
+import { Pager } from '../components/Pager';
 import { QuoteBadge, StatusBadge } from '../components/StatusBadge';
 
 const ICON = { size: 20, strokeWidth: 1.75 } as const;
@@ -209,31 +210,7 @@ export function InquiryList({ query }: { query: URLSearchParams }) {
               ))}
             </tbody>
           </table>
-          {pages > 1 && (
-            <nav className="pager" aria-label="Strony">
-              <button
-                type="button"
-                className="icon-btn"
-                disabled={page <= 1}
-                onClick={() => update({ page: String(page - 1) })}
-                aria-label="Poprzednia strona"
-              >
-                <ChevronLeft {...ICON} aria-hidden />
-              </button>
-              <span className="num">
-                {page} / {pages}
-              </span>
-              <button
-                type="button"
-                className="icon-btn"
-                disabled={page >= pages}
-                onClick={() => update({ page: String(page + 1) })}
-                aria-label="Następna strona"
-              >
-                <ChevronRight {...ICON} aria-hidden />
-              </button>
-            </nav>
-          )}
+          <Pager page={page} pages={pages} onPage={(p) => update({ page: String(p) })} />
         </>
       )}
     </div>

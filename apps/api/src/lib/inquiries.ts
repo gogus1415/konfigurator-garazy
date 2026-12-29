@@ -10,6 +10,7 @@ import {
 } from '@garage/shared';
 import type { Db } from '../db/client';
 import { files, inquiries, inquiryEvents, type FileKind } from '../db/schema';
+import { customerFor } from './customers';
 import { storeDataUrlImage, type StoredImage } from './images';
 import type { Mailer, SmsSender } from './notify';
 import { priceListFor, type TenantRecord } from './tenants';
@@ -57,10 +58,16 @@ export async function createInquiry(
     const seq = Number(r.rows[0]?.next ?? 1);
     const number = inquiryNumber(tenant.inquiryPrefix, year, seq);
     const c = input.contact;
+    const customerId = await customerFor(
+      tx,
+      { tenantId: tenant.id, demoSession: null },
+      { name: c.name, email: c.email, phone: c.phone, address: c.postalCode, taxId: '' },
+    );
     const [row] = await tx
       .insert(inquiries)
       .values({
         tenantId: tenant.id,
+        customerId,
         number,
         seq,
         lang: input.lang,
