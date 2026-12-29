@@ -26,6 +26,7 @@ test('inquiry from the configurator appears in the producer panel', async ({ pag
   await page.fill('#email', 'panel@stalgar-demo.test');
   await page.fill('#password', 'e2e-haslo-panelu-123');
   await page.getByRole('button', { name: 'Zaloguj się' }).click();
+  await page.getByRole('link', { name: 'Zapytania', exact: true }).click();
   const row = page.getByTestId('inquiry-table').getByText(number);
   await expect(row).toBeVisible();
   await row.click();
@@ -65,6 +66,7 @@ test('visitor finds their own order on the demo account', async ({ page }) => {
   await page.fill('#password', 'e2e-haslo-demo-12345');
   await page.getByRole('button', { name: 'Zaloguj się' }).click();
   await expect(page.getByLabel('Konto demo')).toBeVisible();
+  await page.getByRole('link', { name: 'Zapytania', exact: true }).click();
   const table = page.getByTestId('inquiry-table');
   await expect(table).toContainText('SD-DEMO-01');
   // Real inquiries (the one from the first test) stay hidden.

@@ -12,8 +12,19 @@ import {
 } from '@garage/shared';
 import type { AppDeps } from '../app';
 import type { Db } from '../db/client';
-import { files, inquiries, inquiryEvents, users, type PriceAdjustment } from '../db/schema';
+import {
+  files,
+  inquiries,
+  inquiryEvents,
+  quoteEvents,
+  quotes,
+  users,
+  type PriceAdjustment,
+} from '../db/schema';
 import { SESSION_COOKIE, sessionUser } from './auth';
+import { DEMO_SETTINGS } from './brand';
+import { warsawDate } from './quote-pdf';
+import { derived, quoteFromInquiry } from './quotes';
 import type { TenantRecord } from './tenants';
 
 interface Sample {
@@ -180,10 +191,7 @@ export async function seedDemoSession(
         updatedAt: createdAt,
       };
     });
-    const ids = await tx
-      .insert(inquiries)
-      .values(rows)
-      .returning({ id: inquiries.id, seq: inquiries.seq });
+    const ids = await tx.insert(inquiries).values(rows).returning();
 
     const events = ids.flatMap(({ id, seq }) => {
       const s = SAMPLES[seq - 1]!;
@@ -212,6 +220,57 @@ export async function seedDemoSession(
       ];
     });
     await tx.insert(inquiryEvents).values(events);
+
+    // An offer for every inquiry that was priced, so the home page and the offers have content.
+    const offers = await Promise.all(
+      ids
+        .filter((r) => r.status === 'quoted' || r.status === 'ordered')
+        .map(async (r) => {
+          const age = now - r.createdAt.getTime();
+          const createdAt = new Date(now - age * 0.8);
+          const orderedAt = r.status === 'ordered' ? new Date(now - age * 0.5) : null;
+          const issueDate = warsawDate(createdAt);
+          const validUntil = warsawDate(
+            new Date(createdAt.getTime() + DEMO_SETTINGS.validityDays * 86_400_000),
+          );
+          const data = {
+            ...(await quoteFromInquiry(db, t, DEMO_SETTINGS, r)),
+            issueDate,
+            validUntil,
+          };
+          const suffix = `DEMO-${String(r.seq).padStart(2, '0')}`;
+          return {
+            tenantId: t.id,
+            inquiryId: r.id,
+            demoSession: sessionId,
+            number: `${t.inquiryPrefix}-O-${suffix}`,
+            // Zero, so that the visitor's own first offer and order get number 0001.
+            seq: 0,
+            ...(orderedAt
+              ? { orderNumber: `${t.inquiryPrefix}-Z-${suffix}`, orderSeq: 0, orderedAt }
+              : {}),
+            status: orderedAt ? ('ordered' as const) : ('sent' as const),
+            data,
+            ...derived(data),
+            config: r.config,
+            createdAt,
+            updatedAt: orderedAt ?? createdAt,
+          };
+        }),
+    );
+    const saved = await tx.insert(quotes).values(offers).returning();
+    await tx.insert(quoteEvents).values(
+      saved.flatMap((q) => {
+        const from = q.createdAt.getTime();
+        const sentAt = new Date(from + ((q.orderedAt?.getTime() ?? now) - from) / 4);
+        const e = { quoteId: q.id, userId, grossCents: q.grossCents };
+        return [
+          { ...e, action: 'created' as const, createdAt: q.createdAt },
+          { ...e, action: 'sent' as const, createdAt: sentAt },
+          ...(q.orderedAt ? [{ ...e, action: 'ordered' as const, createdAt: q.orderedAt }] : []),
+        ];
+      }),
+    );
   });
 }
 

@@ -76,7 +76,7 @@ export function InquiryDetail({ id }: { id: string }) {
     )
       return;
     await api(`/inquiries/${id}`, { method: 'DELETE' });
-    navigate('/');
+    navigate('/inquiries');
   };
 
   return (
@@ -273,7 +273,7 @@ function Offers({
 
 function BackLink() {
   return (
-    <a className="back" href="#/">
+    <a className="back" href="#/inquiries">
       <ArrowLeft {...ICON} aria-hidden />
       Zapytania
     </a>
