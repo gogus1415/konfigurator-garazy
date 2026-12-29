@@ -226,6 +226,25 @@ export const quotes = pgTable(
   ],
 );
 
+/** `edited` = content changed after the offer had left the draft stage. */
+export type QuoteEventAction = 'created' | 'edited' | QuoteStatus;
+
+export const quoteEvents = pgTable(
+  'quote_events',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    quoteId: uuid('quote_id')
+      .notNull()
+      .references(() => quotes.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    action: text('action').$type<QuoteEventAction>().notNull(),
+    /** Amount due at that moment; null for events from before this table existed. */
+    grossCents: bigint('gross_cents', { mode: 'number' }),
+    createdAt: created(),
+  },
+  (t) => [index('quote_events_quote_idx').on(t.quoteId)],
+);
+
 export type FileKind = 'screenshot' | 'site_photo' | 'quote_front' | 'quote_back';
 
 export const files = pgTable(

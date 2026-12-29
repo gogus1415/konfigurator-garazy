@@ -76,7 +76,7 @@ export type QuoteSettings = z.infer<typeof quoteSettingsSchema>;
 /* Offer                                                              */
 /* ------------------------------------------------------------------ */
 
-export const QUOTE_STATUSES = ['draft', 'sent', 'ordered', 'rejected'] as const;
+export const QUOTE_STATUSES = ['draft', 'ready', 'sent', 'ordered', 'rejected'] as const;
 export const quoteStatusSchema = z.enum(QUOTE_STATUSES);
 export type QuoteStatus = z.infer<typeof quoteStatusSchema>;
 

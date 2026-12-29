@@ -49,6 +49,8 @@ test('inquiry from the configurator appears in the producer panel', async ({ pag
 // A prospect tries the product: own order in the configurator, then the shared demo login.
 test('visitor finds their own order on the demo account', async ({ page }) => {
   await page.goto('/?tenant=demo');
+  // The picture for the inquiry comes from the 3D scene, which loads after the page.
+  await expect(page.locator('canvas[data-engine]')).toBeVisible();
   await page.getByTestId('tab-summary').click();
   await page.getByTestId('cta-inquiry').click();
   await page.fill('#f-name', 'Moje Zamówienie');
