@@ -29,6 +29,16 @@ Logo i kolor widać też w konfiguratorze dla klientów (zmiana pojawia się w c
 
 Status zmienia się sam razem z ofertą, można go też ustawić ręcznie w zapytaniu. Zakładka **Do zrobienia** na liście to Nowe i W trakcie razem, a kolumna **Oferta** pokazuje status i kwotę oferty albo „Brak”.
 
+## Klienci
+
+Zakładka **Klienci** wypełnia się sama: każde zapytanie z konfiguratora i każda oferta z danymi klienta trafia na jego kartę. Zapytania i oferty sprzed wprowadzenia bazy też tam są.
+
+- **Szukanie**: nazwisko, telefon, e-mail, adres, NIP, numer zapytania, oferty lub zamówienia. Polskie litery i kolejność słów nie mają znaczenia.
+- **Karta klienta**: zamówienia z kwotami, oferty, zapytania, kontakt i notatka wewnętrzna. **Nowa oferta** ma od razu wpisane jego dane.
+- **Ten sam klient** to ten sam e-mail albo telefon. Samo nazwisko nie wystarcza, bo Kowalskich jest wielu. Gdy w ofercie pisanej ręcznie wpiszesz telefon znanego klienta, oferta sama przejdzie na jego kartę.
+- Dane poprawione na karcie zostają, nowe zapytanie uzupełnia tylko puste pola.
+- **Usuń klienta** usuwa też jego zapytania, oferty i zamówienia. Klient znika sam, gdy nie ma już żadnego zapytania ani oferty.
+
 ## Dobrze wiedzieć
 
 - Marża i ceny materiałów z cennika nigdy nie są widoczne w ofercie.

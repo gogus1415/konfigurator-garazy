@@ -32,7 +32,7 @@ test('logo, offer with a final price, PDF and order', async ({ page }) => {
   await shot(page, 'settings');
 
   await page.getByRole('link', { name: 'Zapytania', exact: true }).click();
-  await page.getByText('SD-DEMO-10').click();
+  await page.getByText('SD-DEMO-56').click();
   await page.getByTestId('create-quote').click();
   await expect(page.getByRole('heading', { name: /^Oferta SD-O-/ })).toBeVisible();
   await expect(page.locator('#qc-name')).toHaveValue('Monika Demonstracyjna');

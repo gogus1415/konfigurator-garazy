@@ -13,9 +13,10 @@ import {
   validateConfig,
 } from '@garage/shared';
 import type { AppDeps } from '../app';
-import { files, inquiries, quoteEvents, quotes, users } from '../db/schema';
+import { customers, files, inquiries, quoteEvents, quotes, users } from '../db/schema';
 import { requireUser } from '../lib/auth';
 import { brandFor, saveBrand } from '../lib/brand';
+import { removeUnused, syncQuoteCustomer } from '../lib/customers';
 import { storeDataUrlImage } from '../lib/images';
 import { LOGO_DATA_URL, LOGO_MAX_CHARS, normalizeLogo } from '../lib/logo';
 import {
@@ -29,7 +30,7 @@ import {
   setQuoteStatus,
   type QuoteRow,
 } from '../lib/quotes';
-import { tenantScope, visibleInquiries, visibleQuotes } from '../lib/scope';
+import { tenantScope, visibleCustomers, visibleInquiries, visibleQuotes } from '../lib/scope';
 import type { TenantRecord } from '../lib/tenants';
 
 const settingsBody = z.object({
@@ -49,6 +50,7 @@ const saveBody = z.object({
   /** undefined = unchanged, null = offer without a design. */
   config: garageConfigSchema.nullable().optional(),
 });
+const createBody = z.object({ inquiryId: z.uuid().optional(), customerId: z.uuid().optional() });
 const image = z
   .string()
   .max(6_000_000)
@@ -183,15 +185,34 @@ export async function quoteRoutes(app: FastifyInstance, deps: AppDeps) {
   app.post('/api/panel/quotes', opts, async (req, reply) => {
     const t = await tenantScope(db, req, reply);
     if (!t) return;
-    const body = z.object({ inquiryId: z.uuid().optional() }).safeParse(req.body ?? {});
+    const body = createBody.safeParse(req.body ?? {});
     if (!body.success) return invalid(reply);
     const u = req.user!;
     const { quoteSettings } = await brandFor(db, t, u);
     if (!body.data.inquiryId) {
+      // From the client base: a new order of somebody who is already there.
+      const [c] = body.data.customerId
+        ? await db
+            .select()
+            .from(customers)
+            .where(and(eq(customers.id, body.data.customerId), visibleCustomers(t.id, u)))
+        : [];
+      if (body.data.customerId && !c) return reply.code(404).send({ error: 'not_found' });
       const row = await insertQuote(db, t, u, {
         inquiryId: null,
+        customerId: c?.id,
         config: null,
-        data: emptyQuote(t, quoteSettings),
+        data: emptyQuote(
+          t,
+          quoteSettings,
+          c && {
+            name: c.name,
+            email: c.email,
+            phone: c.phone,
+            address: c.address,
+            taxId: c.taxId,
+          },
+        ),
       });
       return reply.code(201).send({ id: row.id });
     }
@@ -203,6 +224,7 @@ export async function quoteRoutes(app: FastifyInstance, deps: AppDeps) {
     if (!r) return reply.code(404).send({ error: 'not_found' });
     const row = await insertQuote(db, t, u, {
       inquiryId: r.id,
+      customerId: r.customerId,
       config: r.config,
       data: await quoteFromInquiry(db, t, quoteSettings, r),
     });
@@ -248,6 +270,7 @@ export async function quoteRoutes(app: FastifyInstance, deps: AppDeps) {
       status: q.status,
       data: q.data,
       config: q.config,
+      customerId: q.customerId,
       currency: t.catalog.currency,
       inquiry: inquiry[0] ?? null,
       hasRenders: (renders[0]?.n ?? 0) > 0,
@@ -285,22 +308,30 @@ export async function quoteRoutes(app: FastifyInstance, deps: AppDeps) {
       const priced = await linesFromDesign(db, t, quoteSettings, config, data.lang);
       data = { ...data, lines: data.lines.toSpliced(blank, 1, ...priced) };
     }
-    await db
-      .update(quotes)
-      .set({
-        data,
-        ...derived(data),
-        ...(config === undefined ? {} : { config }),
-        updatedAt: new Date(),
-      })
-      .where(eq(quotes.id, q.id));
+    const customerId = await db.transaction(async (tx) => {
+      await tx
+        .update(quotes)
+        .set({
+          data,
+          ...derived(data),
+          ...(config === undefined ? {} : { config }),
+          updatedAt: new Date(),
+        })
+        .where(eq(quotes.id, q.id));
+      await syncQuoteCustomer(tx, q, data.customer);
+      const [saved] = await tx
+        .select({ customerId: quotes.customerId })
+        .from(quotes)
+        .where(eq(quotes.id, q.id));
+      return saved!.customerId;
+    });
     const changed =
       !isDeepStrictEqual(data, quoteDataSchema.parse(q.data)) ||
       (config !== undefined && !isDeepStrictEqual(config, q.config));
     if (changed) await recordEdit(db, req.user!, q, derived(data).grossCents);
     // Old pictures show another building.
     if (config !== undefined) await dropRenders(q.id);
-    return { ok: true };
+    return { ok: true, customerId };
   });
 
   async function dropRenders(quoteId: string) {
@@ -353,8 +384,8 @@ export async function quoteRoutes(app: FastifyInstance, deps: AppDeps) {
   app.post('/api/panel/quotes/:id/copy', opts, async (req, reply) => {
     const r = await load(req, reply);
     if (!r) return;
-    const { inquiryId, config, data } = r.q;
-    const row = await insertQuote(db, r.t, req.user!, { inquiryId, config, data });
+    const { inquiryId, customerId, config, data } = r.q;
+    const row = await insertQuote(db, r.t, req.user!, { inquiryId, customerId, config, data });
     return reply.code(201).send({ id: row.id });
   });
 
@@ -390,7 +421,14 @@ export async function deleteQuotes(deps: AppDeps, where: SQL) {
     .from(files)
     .innerJoin(quotes, eq(quotes.id, files.quoteId))
     .where(where);
-  await deps.db.delete(quotes).where(where);
+  const gone = await deps.db
+    .delete(quotes)
+    .where(where)
+    .returning({ customerId: quotes.customerId });
+  await removeUnused(
+    deps.db,
+    gone.map((q) => q.customerId),
+  );
   await Promise.all(
     pictures.map((f) => rm(path.join(deps.env.UPLOAD_DIR, f.path), { force: true })),
   );

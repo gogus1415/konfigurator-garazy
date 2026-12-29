@@ -49,7 +49,10 @@ export async function findTenantById(db: Db, id: string): Promise<TenantRecord |
   return { ...r.t, catalog: catalogSchema.parse(r.catalog) };
 }
 
-export async function priceListFor(db: Db, tenantId: string): Promise<PriceList | null> {
+export async function priceListFor(
+  db: Pick<Db, 'select'>,
+  tenantId: string,
+): Promise<PriceList | null> {
   const rows = await db
     .select({ data: priceLists.data })
     .from(priceLists)

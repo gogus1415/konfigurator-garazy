@@ -6,6 +6,7 @@ import type { Db } from './db/client';
 import type { Env } from './env';
 import type { Mailer, SmsSender } from './lib/notify';
 import { adminRoutes } from './routes/admin';
+import { customerRoutes } from './routes/customers';
 import { panelRoutes } from './routes/panel';
 import { quoteRoutes } from './routes/quotes';
 import { statsRoutes } from './routes/stats';
@@ -53,6 +54,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await publicRoutes(app, deps);
   await panelRoutes(app, deps);
   await quoteRoutes(app, deps);
+  await customerRoutes(app, deps);
   await statsRoutes(app, deps);
   await adminRoutes(app, deps);
   await webRoutes(app, deps);

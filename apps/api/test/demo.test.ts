@@ -18,6 +18,8 @@ const pub = publicTenantSchema.parse(demo);
 const PASSWORD = 'bardzo-tajne-haslo-1';
 const PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+/** Inquiries every demo login starts with. */
+const SAMPLES = 56;
 const H = { 'x-garage': '1' };
 
 interface List {
@@ -99,7 +101,7 @@ describe('demo account', () => {
   it('starts with samples in every status, all valid and priced', async () => {
     const c = await login('demo@stalgar-demo.test');
     const l = await list(c);
-    expect(l.total).toBe(10);
+    expect(l.total).toBe(SAMPLES);
     expect(Object.keys(l.counts).sort()).toEqual(
       ['contacted', 'new', 'ordered', 'quoted', 'rejected'].sort(),
     );
@@ -140,8 +142,8 @@ describe('demo account', () => {
     const id = (await list(a)).items[0]!.id;
     expect((await call('GET', `/api/panel/inquiries/${id}`, b)).statusCode).toBe(404);
     expect((await call('DELETE', `/api/panel/inquiries/${id}`, a)).statusCode).toBe(200);
-    expect((await list(a)).total).toBe(9);
-    expect((await list(b)).total).toBe(10);
+    expect((await list(a)).total).toBe(SAMPLES - 1);
+    expect((await list(b)).total).toBe(SAMPLES);
     const real = await list(await login('biuro@stalgar-demo.test'));
     expect(real.items.some((i) => i.number.includes('DEMO'))).toBe(false);
     const admin = await login('admin@platforma.test');
@@ -221,7 +223,7 @@ describe('demo account', () => {
     const add = (email: string, isDemo: boolean) =>
       call('POST', users, admin, { email, password: PASSWORD, demo: isDemo });
     expect((await add('pokaz@stalgar-demo.test', true)).statusCode).toBe(201);
-    expect((await list(await login('pokaz@stalgar-demo.test'))).total).toBe(10);
+    expect((await list(await login('pokaz@stalgar-demo.test'))).total).toBe(SAMPLES);
     // An existing account never changes its type.
     expect((await add('pokaz@stalgar-demo.test', false)).statusCode).toBe(409);
     expect((await add('biuro@stalgar-demo.test', true)).statusCode).toBe(409);

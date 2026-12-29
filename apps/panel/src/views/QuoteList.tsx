@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import type { QuoteStatus } from '@garage/shared';
+import { Pager } from '../components/Pager';
 import { QuoteBadge } from '../components/StatusBadge';
 import { api, type QuoteListResult } from '../lib/api';
 import { formatAmount, formatDate } from '../lib/format';
@@ -142,31 +143,7 @@ export function QuoteList({ query }: { query: URLSearchParams }) {
           </tbody>
         </table>
       )}
-      {pages > 1 && (
-        <nav className="pager" aria-label="Strony">
-          <button
-            type="button"
-            className="icon-btn"
-            disabled={page <= 1}
-            onClick={() => update({ page: String(page - 1) })}
-            aria-label="Poprzednia strona"
-          >
-            <ChevronLeft {...ICON} aria-hidden />
-          </button>
-          <span className="num">
-            {page} / {pages}
-          </span>
-          <button
-            type="button"
-            className="icon-btn"
-            disabled={page >= pages}
-            onClick={() => update({ page: String(page + 1) })}
-            aria-label="Następna strona"
-          >
-            <ChevronRight {...ICON} aria-hidden />
-          </button>
-        </nav>
-      )}
+      <Pager page={page} pages={pages} onPage={(p) => update({ page: String(p) })} />
     </div>
   );
 }

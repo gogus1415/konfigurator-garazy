@@ -1,7 +1,7 @@
 import { and, eq, isNull, type SQL } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from '../db/client';
-import { inquiries, quotes } from '../db/schema';
+import { customers, inquiries, quotes } from '../db/schema';
 import type { SessionUser } from './auth';
 import { findTenantById, findTenantBySlug, type TenantRecord } from './tenants';
 
@@ -23,8 +23,12 @@ export async function tenantScope(
   return t;
 }
 
-/** Rows the user may see. Every panel query on inquiries or offers must go through one of these. */
-function visibleIn(table: typeof inquiries | typeof quotes, tenantId: string, u: SessionUser): SQL {
+/** Rows the user may see. Every panel query on customers, inquiries or offers must go through one of these. */
+function visibleIn(
+  table: typeof inquiries | typeof quotes | typeof customers,
+  tenantId: string,
+  u: SessionUser,
+): SQL {
   return and(
     eq(table.tenantId, tenantId),
     u.role === 'demo' ? eq(table.demoSession, u.sessionId) : isNull(table.demoSession),
@@ -32,4 +36,6 @@ function visibleIn(table: typeof inquiries | typeof quotes, tenantId: string, u:
 }
 export const visibleInquiries = (tenantId: string, u: SessionUser) =>
   visibleIn(inquiries, tenantId, u);
+export const visibleCustomers = (tenantId: string, u: SessionUser) =>
+  visibleIn(customers, tenantId, u);
 export const visibleQuotes = (tenantId: string, u: SessionUser) => visibleIn(quotes, tenantId, u);

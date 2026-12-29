@@ -106,12 +106,13 @@ export function QuoteEditor({ id }: { id: string }) {
       if (!body) return;
       setSave('saving');
       try {
-        await api(`/quotes/${id}`, {
+        const saved = await api<{ customerId: string | null }>(`/quotes/${id}`, {
           method: 'PUT',
           json: { data: body },
           // Lets the request finish after the page is closed; browsers limit its size to 64 KB.
           keepalive: JSON.stringify(body).length < 20_000,
         });
+        setQ((old) => old && { ...old, customerId: saved.customerId });
         if (pending.current === body) {
           pending.current = null;
           setSave('saved');
@@ -466,7 +467,7 @@ export function QuoteEditor({ id }: { id: string }) {
           </div>
 
           <div className="detail__side">
-            <Customer data={data} onChange={set} />
+            <Customer data={data} customerId={q.customerId} onChange={set} />
             <section className="card">
               <h2>Strony w dokumencie</h2>
               {q.config ? (
@@ -682,7 +683,15 @@ function Lines({
   );
 }
 
-function Customer({ data, onChange }: { data: QuoteData; onChange: Change }) {
+function Customer({
+  data,
+  customerId,
+  onChange,
+}: {
+  data: QuoteData;
+  customerId: string | null;
+  onChange: Change;
+}) {
   const c = data.customer;
   const field = (key: keyof typeof c, label: string, type = 'text', max = 160) => (
     <div className="field">
@@ -726,6 +735,11 @@ function Customer({ data, onChange }: { data: QuoteData; onChange: Change }) {
           </select>
         </div>
       </div>
+      {customerId && (
+        <a className="card-link" href={`#/customers/${customerId}`}>
+          Karta klienta i historia zamówień
+        </a>
+      )}
     </section>
   );
 }

@@ -187,6 +187,11 @@ export function InquiryDetail({ id }: { id: string }) {
               </a>
             </p>
             <p className="muted">Kod pocztowy: {c.postalCode}</p>
+            {inquiry.customerId && (
+              <a className="card-link" href={`#/customers/${inquiry.customerId}`}>
+                Karta klienta i historia zamówień
+              </a>
+            )}
             {c.message && <blockquote className="message">{c.message}</blockquote>}
           </section>
 

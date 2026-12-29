@@ -84,6 +84,10 @@ export function exportUrl(inquiryId: string) {
   return withTenant(`/api/panel/inquiries/${inquiryId}/export`);
 }
 
+export function customerExportUrl(customerId: string) {
+  return withTenant(`/api/panel/customers/${customerId}/export`);
+}
+
 export function pdfUrl(quoteId: string, download = false) {
   return withTenant(`/api/panel/quotes/${quoteId}/pdf${download ? '?download=1' : ''}`);
 }
@@ -166,6 +170,7 @@ export interface Detail {
     contact: Contact;
     config: GarageConfig;
     configCode: string;
+    customerId: string | null;
   };
   spec: SpecRow[];
   events: InquiryEvent[];
@@ -235,12 +240,60 @@ export interface Quote {
   config: GarageConfig | null;
   currency: 'PLN' | 'EUR';
   inquiry: { id: string; number: string } | null;
+  customerId: string | null;
   hasRenders: boolean;
   hasSitePhoto: boolean;
   /** Saved lines from the settings. */
   items: QuoteItem[];
   /** Oldest first. */
   events: QuoteEvent[];
+}
+
+export interface CustomerListItem {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  /** Latest inquiry, offer or order. */
+  lastAt: string;
+  inquiries: number;
+  quotes: number;
+  orders: number;
+  orderValue: number;
+  lastOrder: { id: string; number: string; description: string } | null;
+}
+
+export interface CustomerListResult {
+  items: CustomerListItem[];
+  currency: 'PLN' | 'EUR';
+  total: number;
+  page: number;
+  pageSize: number;
+  counts: { all: number; ordered: number };
+}
+
+export interface CustomerFields {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  taxId: string;
+  note: string;
+}
+
+export interface Customer {
+  customer: CustomerFields & { id: string; createdAt: string };
+  currency: 'PLN' | 'EUR';
+  /** Newest first, like the offers. */
+  inquiries: {
+    id: string;
+    number: string;
+    status: InquiryStatus;
+    createdAt: string;
+    description: string;
+  }[];
+  quotes: (QuoteListItem & { orderedAt: string | null; description: string })[];
 }
 
 export interface CompanySettings {

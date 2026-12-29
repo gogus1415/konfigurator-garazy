@@ -1703,3 +1703,106 @@ details summary {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ------------------------------------------------------------ customers */
+
+.table .table__right {
+  text-align: right;
+}
+.card-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 500;
+  text-underline-offset: 3px;
+}
+.docs__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.docs__head > span {
+  font-weight: 600;
+}
+.docs {
+  list-style: none;
+  margin: 0 0 -8px;
+  padding: 0;
+}
+.docs li {
+  border-top: 1px solid var(--c-line);
+}
+.docs a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  padding: 8px 0;
+  text-decoration: none;
+}
+.docs a:hover .docs__title {
+  text-decoration: underline;
+}
+.docs__title {
+  display: block;
+  font-weight: 500;
+}
+.docs__end {
+  display: grid;
+  justify-items: end;
+  flex: none;
+}
+.contact__address {
+  white-space: pre-wrap;
+}
+.contact__edit {
+  margin-top: 12px;
+}
+.contact__buttons {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .table--customers .is-zero {
+    display: none;
+  }
+  .table--customers tr {
+    grid-template-areas: 'client date' 'dims dims' 'status offer';
+  }
+  .table--customers td:nth-child(1) {
+    grid-area: client;
+  }
+  .table--customers td:nth-child(2) {
+    display: none;
+  }
+  .table--customers td:nth-child(3) {
+    grid-area: dims;
+  }
+  .table--customers td:nth-child(4) {
+    grid-area: status;
+    text-align: left;
+  }
+  .table--customers td:nth-child(5) {
+    grid-area: offer;
+    color: inherit;
+  }
+  .table--customers td:nth-child(6) {
+    grid-area: date;
+    color: var(--c-text-muted);
+  }
+}
+
+/* On a phone: contact, then orders; deleting the customer comes last. */
+@media (max-width: 960px) {
+  .customer__grid .detail__side {
+    display: contents;
+  }
+  .customer__grid .detail__side > :first-child {
+    order: -1;
+  }
+  .customer__grid .detail__side > :last-child {
+    order: 1;
+  }
+}

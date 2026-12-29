@@ -19,12 +19,12 @@ import type { Db } from '../db/client';
 import { files, inquiries, inquiryEvents, quoteEvents, quotes, type FileKind } from '../db/schema';
 import type { SessionUser } from './auth';
 import { brandFor } from './brand';
+import { customerFor, type CustomerContact, type Tx } from './customers';
 import { logoBytes } from './logo';
 import { renderQuotePdf, warsawDate } from './quote-pdf';
 import { priceListFor, type TenantRecord } from './tenants';
 
 export type QuoteRow = typeof quotes.$inferSelect;
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 const addDays = (isoDate: string, days: number) =>
   new Date(Date.parse(`${isoDate}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
@@ -44,12 +44,16 @@ function fromSettings(s: QuoteSettings) {
   };
 }
 
-export function emptyQuote(t: TenantRecord, s: QuoteSettings): QuoteData {
+export function emptyQuote(
+  t: TenantRecord,
+  s: QuoteSettings,
+  customer: Partial<CustomerContact> = {},
+): QuoteData {
   const [transport] = s.items;
   return quoteDataSchema.parse({
     ...fromSettings(s),
     lang: t.catalog.defaultLanguage,
-    customer: {},
+    customer,
     lines: [
       { id: 'building', name: 'Garaż', quantity: 1, unit: 'szt.', unitPrice: 0 },
       ...(transport ? [{ id: 'transport', quantity: 1, ...transport }] : []),
@@ -75,7 +79,7 @@ export async function linesFromDesign(
 }
 
 export async function quoteFromInquiry(
-  db: Db,
+  db: Db | Tx,
   t: TenantRecord,
   s: QuoteSettings,
   r: typeof inquiries.$inferSelect,
@@ -142,17 +146,21 @@ export async function insertQuote(
   db: Db,
   t: TenantRecord,
   u: SessionUser,
-  q: Pick<QuoteRow, 'inquiryId' | 'config' | 'data'>,
+  q: Pick<QuoteRow, 'inquiryId' | 'config' | 'data'> & { customerId?: string | null },
 ): Promise<QuoteRow> {
   return db.transaction(async (tx) => {
     const seq = await nextSeq(tx, t, u, quotes.seq);
+    const demoSession = u.role === 'demo' ? u.sessionId : null;
+    const customerId =
+      q.customerId ?? (await customerFor(tx, { tenantId: t.id, demoSession }, q.data.customer));
     const [row] = await tx
       .insert(quotes)
       .values({
         ...q,
         ...derived(q.data),
         tenantId: t.id,
-        demoSession: u.role === 'demo' ? u.sessionId : null,
+        demoSession,
+        customerId,
         number: documentNumber(t, 'O', seq),
         seq,
       })

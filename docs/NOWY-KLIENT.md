@@ -44,7 +44,7 @@ Zakładka **Konta** → e-mail, imię, hasło startowe (dowolne). Przekaż hasł
 
 Ten sam formularz u producenta `demo`, z zaznaczonym **Konto demo**. Adres nie musi istnieć (np. `demo@zlozgaraz.pl`), ten sam login możesz dać wielu osobom:
 
-- każde logowanie zaczyna od świeżego zestawu przykładowych zapytań; zmiany widzi tylko ta osoba i znikają po wylogowaniu lub po 24 godzinach,
+- każde logowanie zaczyna od świeżego zestawu przykładowych klientów, zapytań, ofert i zamówień z prawie dwóch lat; zmiany widzi tylko ta osoba i znikają po wylogowaniu lub po 24 godzinach,
 - zapytanie wysłane z konfiguratora w tej samej przeglądarce samo pojawia się na liście, a wysłane z innego urządzenia – po podaniu numeru i e-maila,
 - prawdziwych zapytań konto demo nie widzi, a hasło zmienia tylko administrator (ponowne dodanie tego samego adresu z nowym hasłem).
 

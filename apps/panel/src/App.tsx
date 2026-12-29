@@ -6,6 +6,8 @@ import { Reset } from './views/Reset';
 import { Home } from './views/Home';
 import { InquiryList } from './views/InquiryList';
 import { InquiryDetail } from './views/InquiryDetail';
+import { CustomerDetail } from './views/CustomerDetail';
+import { CustomerList } from './views/CustomerList';
 import { DemoNotice } from './components/DemoNotice';
 import { TopBar } from './components/TopBar';
 import { QuoteEditor } from './views/QuoteEditor';
@@ -76,6 +78,10 @@ export function App() {
           <QuoteEditor key={route.path[1]} id={route.path[1]} />
         ) : first === 'quotes' ? (
           <QuoteList query={route.query} />
+        ) : first === 'customers' && route.path[1] ? (
+          <CustomerDetail key={route.path[1]} id={route.path[1]} />
+        ) : first === 'customers' ? (
+          <CustomerList query={route.query} />
         ) : first === 'settings' ? (
           <Settings demo={me.user.role === 'demo'} />
         ) : (

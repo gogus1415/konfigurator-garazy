@@ -35,6 +35,7 @@ import {
 } from '../lib/auth';
 import { copyToDemoSession, findOwnInquiry, ownInquiryIds, seedDemoSession } from '../lib/demo';
 import { brandFor } from '../lib/brand';
+import { removeUnused } from '../lib/customers';
 import { tenantScope, visibleInquiries } from '../lib/scope';
 import { deleteQuotes } from './quotes';
 import { findTenantById, priceListFor, toPublicTenant } from '../lib/tenants';
@@ -448,6 +449,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
         contact: r.contact,
         config: r.config,
         configCode: r.configCode,
+        customerId: r.customerId,
       },
       spec: describeConfig(r.config, t.catalog, lang),
       events,
@@ -605,17 +607,26 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
     if (!t) return;
     const r = await loadInquiry(t.id, req.user!, (req.params as { id: string }).id);
     if (!r) return reply.code(404).send({ error: 'not_found' });
-    // Copies shown to demo visitors go together with the original.
-    const copies = r.demoSession
-      ? []
-      : await db
-          .select({ id: inquiries.id })
-          .from(inquiries)
-          .where(and(eq(inquiries.tenantId, t.id), eq(inquiries.number, r.number)));
-    await deleteInquiries(deps, [...new Set([r.id, ...copies.map((c) => c.id)])]);
+    await deleteWithCopies(deps, [r]);
     req.log.info({ inquiry: r.number, tenant: t.slug }, 'inquiry deleted');
     return { ok: true };
   });
+}
+
+/** Copies shown to demo visitors go together with the original. */
+export async function deleteWithCopies(
+  deps: AppDeps,
+  rows: Pick<typeof inquiries.$inferSelect, 'id' | 'tenantId' | 'number' | 'demoSession'>[],
+) {
+  const ids = new Set(rows.map((r) => r.id));
+  for (const r of rows.filter((x) => !x.demoSession)) {
+    const copies = await deps.db
+      .select({ id: inquiries.id })
+      .from(inquiries)
+      .where(and(eq(inquiries.tenantId, r.tenantId), eq(inquiries.number, r.number)));
+    for (const c of copies) ids.add(c.id);
+  }
+  await deleteInquiries(deps, [...ids]);
 }
 
 /** Removes inquiries with their files from disk; history and file rows cascade. */
@@ -627,7 +638,14 @@ export async function deleteInquiries(deps: AppDeps, ids: string[]) {
       .from(files)
       .where(eq(files.inquiryId, id));
     await deleteQuotes(deps, eq(quotes.inquiryId, id));
-    await deps.db.delete(inquiries).where(eq(inquiries.id, id));
+    const gone = await deps.db
+      .delete(inquiries)
+      .where(eq(inquiries.id, id))
+      .returning({ customerId: inquiries.customerId });
+    await removeUnused(
+      deps.db,
+      gone.map((r) => r.customerId),
+    );
     await Promise.all(
       fileRows.map((f) => rm(path.join(deps.env.UPLOAD_DIR, f.path), { force: true })),
     );
