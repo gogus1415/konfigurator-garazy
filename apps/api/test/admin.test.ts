@@ -73,7 +73,7 @@ describe('admin', () => {
     const u = await req(admin, 'POST', '/api/panel/admin/tenants/blachy-nowak/users', {
       email: 'szef@blachy-nowak.test',
       name: 'Szef',
-      password: 'krotkie',
+      password: '',
     });
     expect(u.statusCode).toBe(400);
     expect(

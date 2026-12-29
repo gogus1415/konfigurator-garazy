@@ -10,7 +10,7 @@ export function Reset({ token }: { token: string }) {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (password.length < 12) return setError('Hasło musi mieć co najmniej 12 znaków.');
+    if (!password) return setError('Wpisz nowe hasło.');
     if (password !== repeat) return setError('Hasła nie są takie same.');
     try {
       await api('/auth/reset', { method: 'POST', json: { token, password } });
@@ -38,7 +38,7 @@ export function Reset({ token }: { token: string }) {
         ) : (
           <>
             <div className="field">
-              <label htmlFor="pw">Nowe hasło (min. 12 znaków)</label>
+              <label htmlFor="pw">Nowe hasło</label>
               <input
                 id="pw"
                 type="password"

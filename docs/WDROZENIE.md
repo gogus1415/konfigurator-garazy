@@ -113,7 +113,7 @@ Actions → „Deploy (VPS)” → Run workflow. Potem na serwerze:
 sudo docker exec garage-app-1 node dist/seed.js        # tenant demo
 ```
 
-Konto admina (polecenie zapyta o e-mail i hasło, min. 12 znaków):
+Konto admina (polecenie zapyta o e-mail i hasło; hasło może być dowolne):
 
 ```bash
 read -rp 'E-mail: ' MAIL && read -rsp 'Haslo: ' NEW_PASSWORD && export NEW_PASSWORD && echo && sudo --preserve-env=NEW_PASSWORD docker exec -e NEW_PASSWORD garage-app-1 node dist/cli.js create-admin "$MAIL"; unset NEW_PASSWORD

@@ -36,7 +36,7 @@ import { findTenantById, priceListFor, toPublicTenant } from '../lib/tenants';
 import { toCsv } from '../lib/csv';
 
 const loginBody = z.object({ email: z.string().trim().max(200), password: z.string().max(200) });
-const passwordSchema = z.string().min(12).max(200);
+const passwordSchema = z.string().min(1).max(200);
 const listQuery = z.object({
   status: inquiryStatusSchema.optional(),
   q: z.string().trim().max(100).optional(),

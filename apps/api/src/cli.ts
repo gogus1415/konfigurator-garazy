@@ -16,8 +16,10 @@ export async function main(argv: string[]) {
     console.error(url ? USAGE : 'Brak DATABASE_URL.');
     return 1;
   }
-  if (!password || password.length < 12) {
-    console.error('Ustaw NEW_PASSWORD (min. 12 znaków). Hasło nie jest przyjmowane jako argument.');
+  if (!password || password.length > 200) {
+    console.error(
+      'Ustaw NEW_PASSWORD (dowolne hasło, maks. 200 znaków). Hasło nie jest przyjmowane jako argument.',
+    );
     return 1;
   }
   const db = createDb(url);

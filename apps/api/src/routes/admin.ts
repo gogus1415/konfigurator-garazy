@@ -211,7 +211,7 @@ export async function adminRoutes(app: FastifyInstance, deps: AppDeps) {
       .object({
         email: z.email(),
         name: z.string().trim().max(120).default(''),
-        password: z.string().min(12, 'Hasło musi mieć co najmniej 12 znaków').max(200),
+        password: z.string().min(1, 'Wpisz hasło').max(200),
         demo: z.boolean().default(false),
       })
       .safeParse(req.body);
