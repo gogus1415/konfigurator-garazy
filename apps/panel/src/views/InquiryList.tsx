@@ -52,7 +52,7 @@ export function InquiryList({ query }: { query: URLSearchParams }) {
       if (v) next.set(k, v);
       else next.delete(k);
     }
-    navigate('/', next, true);
+    navigate('/inquiries', next, true);
   }
 
   const totalAll = data ? Object.values(data.counts).reduce((s, n) => s + (n ?? 0), 0) : 0;

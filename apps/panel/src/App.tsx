@@ -3,6 +3,7 @@ import { api, setAdminTenant, type Me } from './lib/api';
 import { useRoute } from './lib/router';
 import { Login } from './views/Login';
 import { Reset } from './views/Reset';
+import { Home } from './views/Home';
 import { InquiryList } from './views/InquiryList';
 import { InquiryDetail } from './views/InquiryDetail';
 import { DemoNotice } from './components/DemoNotice';
@@ -49,14 +50,13 @@ export function App() {
   };
 
   const first = route.path[0] ?? '';
-  const section = first === 'inquiries' ? '' : first;
 
   return (
     <div className="app">
       <TopBar
         me={me}
         tenant={tenant}
-        section={section}
+        section={first}
         onTenant={chooseTenant}
         onLogout={() => setMe(null)}
       />
@@ -70,6 +70,8 @@ export function App() {
           )
         ) : route.path[0] === 'inquiries' && route.path[1] ? (
           <InquiryDetail id={route.path[1]} />
+        ) : first === 'inquiries' ? (
+          <InquiryList query={route.query} />
         ) : first === 'quotes' && route.path[1] ? (
           <QuoteEditor key={route.path[1]} id={route.path[1]} />
         ) : first === 'quotes' ? (
@@ -77,7 +79,7 @@ export function App() {
         ) : first === 'settings' ? (
           <Settings demo={me.user.role === 'demo'} />
         ) : (
-          <InquiryList query={route.query} />
+          <Home query={route.query} />
         )}
       </main>
     </div>

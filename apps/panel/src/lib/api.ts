@@ -195,6 +195,25 @@ export interface QuoteListResult {
   counts: Partial<Record<QuoteStatus, number>>;
 }
 
+export type StatsRange = '4w' | '12w' | '12m';
+export interface Stats {
+  unit: 'week' | 'month';
+  currency: 'PLN' | 'EUR';
+  /** One entry per week or month, oldest first; `start` is its first day. */
+  buckets: { start: string; inquiries: number; quotes: number; orders: number }[];
+  totals: StatsTotals;
+  /** The same stretch of the period before. */
+  previous: StatsTotals;
+  inquiryCounts: Partial<Record<InquiryStatus, number>>;
+  quoteCounts: Partial<Record<QuoteStatus, number>>;
+}
+export interface StatsTotals {
+  inquiries: number;
+  quotes: number;
+  orders: number;
+  orderValue: number;
+}
+
 export interface Quote {
   id: string;
   number: string;
