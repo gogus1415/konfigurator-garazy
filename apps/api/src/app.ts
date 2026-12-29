@@ -8,6 +8,7 @@ import type { Mailer, SmsSender } from './lib/notify';
 import { adminRoutes } from './routes/admin';
 import { panelRoutes } from './routes/panel';
 import { quoteRoutes } from './routes/quotes';
+import { statsRoutes } from './routes/stats';
 import { publicRoutes } from './routes/public';
 import { webRoutes } from './routes/web';
 
@@ -52,6 +53,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await publicRoutes(app, deps);
   await panelRoutes(app, deps);
   await quoteRoutes(app, deps);
+  await statsRoutes(app, deps);
   await adminRoutes(app, deps);
   await webRoutes(app, deps);
   return app;

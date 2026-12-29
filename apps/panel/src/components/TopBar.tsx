@@ -7,7 +7,8 @@ import { currentTheme, setTheme, type ThemeMode } from '../lib/theme';
 const ICON = { size: 20, strokeWidth: 1.75 } as const;
 
 const NAV = [
-  ['', 'Zapytania'],
+  ['', 'Start'],
+  ['inquiries', 'Zapytania'],
   ['quotes', 'Oferty'],
   ['settings', 'Firma'],
   ['admin', 'Producenci'],
