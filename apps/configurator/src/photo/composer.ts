@@ -20,11 +20,11 @@ import { buildGarage, type GarageModel } from '@garage/garage-model';
 import { planBounds, type Catalog, type GarageConfig } from '@garage/shared';
 import { materials } from '../scene/GarageObject';
 import { contactShadowTexture } from '../scene/textures';
-import type { Pose } from './homography';
+import { cameraFor, type PhotoFrame, type Placement } from './placement';
 
 /**
- * Renders the garage over a photo with a camera solved from the marked
- * corners. Uses its own small renderer (independent of the main scene).
+ * Renders the garage over a photo with the camera of that photo.
+ * Uses its own small renderer (independent of the main scene).
  */
 export class PhotoComposer {
   readonly renderer: WebGLRenderer;
@@ -34,6 +34,8 @@ export class PhotoComposer {
   private readonly sun = new DirectionalLight('#ffffff', 2.2);
   private readonly contact: Mesh;
   private model: GarageModel | null = null;
+  /** Half-size of the shadow area around the garage, metres. */
+  private reach = 1;
   private width = 1;
   private height = 1;
 
@@ -54,13 +56,12 @@ export class PhotoComposer {
     pmrem.dispose();
 
     this.scene.add(new HemisphereLight('#ffffff', '#8d8f86', 0.5));
-    this.sun.position.set(5, 11, 7);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.radius = 5;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.02;
-    this.scene.add(this.sun);
+    this.scene.add(this.sun, this.sun.target);
 
     const ground = new Mesh(new PlaneGeometry(60, 60), new ShadowMaterial({ opacity: 0.32 }));
     ground.rotation.x = -Math.PI / 2;
@@ -90,15 +91,8 @@ export class PhotoComposer {
     const b = planBounds(config);
     this.contact.scale.set((b.maxX - b.minX + 0.1) / 0.6, (b.maxZ - b.minZ + 0.1) / 0.6, 1);
     this.contact.position.x = (b.minX + b.maxX) / 2;
-    const r = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) / 2 + 3;
-    const cam = this.sun.shadow.camera;
-    cam.left = -r;
-    cam.right = r;
-    cam.top = r;
-    cam.bottom = -r;
-    cam.near = 1;
-    cam.far = 40;
-    cam.updateProjectionMatrix();
+    this.contact.position.z = (b.minZ + b.maxZ) / 2;
+    this.reach = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) / 2 + 3;
   }
 
   setSize(width: number, height: number): void {
@@ -108,11 +102,10 @@ export class PhotoComposer {
     this.renderer.setSize(width, height, false);
   }
 
-  /** Place the camera from a solved pose and the user's rotation/scale tweaks. */
-  update(pose: Pose, rotationDeg: number, scale: number, mirrored: boolean): void {
-    const [r0, r1, r2] = pose.R;
-    const t = pose.t;
-    // three.js camera looks down -z with +y up: flip OpenCV's y and z axes.
+  update(frame: PhotoFrame, p: Placement): void {
+    const { R, t, focal } = cameraFor(frame, p.horizon);
+    const [r0, r1, r2] = R;
+    // three.js camera looks down -z with +y up: flip y and z of the image axes.
     // prettier-ignore
     const view = new Matrix4().set(
       r0[0], r0[1], r0[2], t[0],
@@ -121,13 +114,28 @@ export class PhotoComposer {
       0, 0, 0, 1,
     );
     this.camera.matrixAutoUpdate = false;
-    this.camera.matrix.copy(view.clone().invert());
+    this.camera.matrix.copy(view.invert());
     this.camera.matrixWorldNeedsUpdate = true;
     this.camera.aspect = this.width / this.height;
-    this.camera.fov = (2 * Math.atan(this.height / 2 / pose.focal) * 180) / Math.PI;
+    this.camera.fov = (2 * Math.atan(this.height / 2 / focal) * 180) / Math.PI;
     this.camera.updateProjectionMatrix();
-    this.pivot.rotation.y = (rotationDeg * Math.PI) / 180;
-    this.pivot.scale.set(scale, scale, mirrored ? -scale : scale);
+
+    this.pivot.position.set(p.x, 0, p.z);
+    this.pivot.rotation.y = (p.rotation * Math.PI) / 180;
+    this.pivot.scale.setScalar(p.size);
+
+    // The sun keeps its direction and follows the garage.
+    this.sun.position.set(p.x + 5 * p.size, 11 * p.size, p.z + 7 * p.size);
+    this.sun.target.position.set(p.x, 0, p.z);
+    const r = this.reach * p.size;
+    const cam = this.sun.shadow.camera;
+    cam.left = -r;
+    cam.right = r;
+    cam.top = r;
+    cam.bottom = -r;
+    cam.near = 0.5;
+    cam.far = 40 * p.size;
+    cam.updateProjectionMatrix();
   }
 
   render(): void {

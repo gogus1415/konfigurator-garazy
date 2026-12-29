@@ -15,6 +15,7 @@ import {
   type WallInfill,
   wallAccepts,
 } from '@garage/shared';
+import type { PhotoFrame, Placement } from '../photo/placement';
 
 export const STEPS = [
   'model',
@@ -42,6 +43,13 @@ export const STEP_CAMERA: Record<StepId, CameraPreset> = {
 
 export type View = 'configure' | 'inquiry' | 'thanks';
 
+export interface PhotoSession {
+  photo: HTMLCanvasElement;
+  url: string;
+  frame: PhotoFrame;
+  placement: Placement;
+}
+
 export interface ThanksInfo {
   number: string;
   link: string;
@@ -64,6 +72,8 @@ interface State {
   dragging: boolean;
   camera: { preset: CameraPreset; nonce: number; wall?: Wall };
   sitePhoto: string | null;
+  /** Loaded photo and garage position, kept while the dialog is closed. */
+  photoSession: PhotoSession | null;
   toast: string | null;
   thanks: ThanksInfo | null;
   arOpen: boolean;
@@ -100,6 +110,7 @@ interface Actions {
   requestCamera(preset: CameraPreset, wall?: Wall): void;
   setView(v: View): void;
   setSitePhoto(png: string | null): void;
+  setPhotoSession(session: PhotoSession | null): void;
   setThanks(t: ThanksInfo | null): void;
   showToast(msg: string): void;
   setAr(open: boolean): void;
@@ -165,6 +176,7 @@ export const useStore = create<Store>()((set, get) => ({
   dragging: false,
   camera: { preset: 'threeQuarter', nonce: 0 },
   sitePhoto: null,
+  photoSession: null,
   toast: null,
   thanks: null,
   arOpen: false,
@@ -453,6 +465,9 @@ export const useStore = create<Store>()((set, get) => ({
   setSitePhoto(sitePhoto) {
     set({ sitePhoto });
   },
+  setPhotoSession(photoSession) {
+    set({ photoSession });
+  },
   setThanks(thanks) {
     set({ thanks });
   },
@@ -478,6 +493,7 @@ export const useStore = create<Store>()((set, get) => ({
       view: 'configure',
       thanks: null,
       sitePhoto: null,
+      photoSession: null,
       selectedOpening: null,
       open: false,
     });

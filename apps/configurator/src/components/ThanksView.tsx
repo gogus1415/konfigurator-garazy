@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, Copy, X } from 'lucide-react';
 import { describeConfig } from '@garage/shared';
 import { useStore, useTenant } from '../state/store';
 import { useT } from '../lib/i18n';
@@ -12,18 +12,46 @@ export function ThanksView() {
   const reset = useStore((s) => s.reset);
   const { t, loc, lang } = useT();
   const [copied, setCopied] = useState(false);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => useStore.getState().setView('configure'), []);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [close]);
+
   if (!thanks) return null;
   const rows = describeConfig(config, tenant.catalog, lang);
   return (
-    <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="thanks-title">
+    <div
+      className="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="thanks-title"
+      onClick={(e) => e.target === e.currentTarget && close()}
+    >
       <div className="dialog__box" style={{ width: 'min(640px, 100%)' }}>
+        <div className="dialog__head">
+          <h2 className="dialog__title" id="thanks-title">
+            {t('thanks.title')}
+          </h2>
+          <button
+            type="button"
+            className="icon-btn icon-btn--ghost"
+            aria-label={t('common.close')}
+            onClick={close}
+          >
+            <X {...ICON} aria-hidden />
+          </button>
+        </div>
         <div className="dialog__body" data-testid="thanks">
           <div className="thanks__icon">
             <Check {...ICON} aria-hidden />
           </div>
-          <h2 className="step-title" id="thanks-title">
-            {t('thanks.title')}
-          </h2>
           <p className="step-lead" style={{ marginBottom: 8 }}>
             {loc(tenant.catalog.texts.thankYou)}
           </p>
@@ -68,6 +96,15 @@ export function ThanksView() {
         <div className="dialog__foot">
           <button type="button" className="btn" onClick={reset}>
             {t('thanks.newConfig')}
+          </button>
+          <button
+            ref={closeRef}
+            type="button"
+            className="btn btn--primary"
+            onClick={close}
+            data-testid="thanks-close"
+          >
+            {t('common.close')}
           </button>
         </div>
       </div>
