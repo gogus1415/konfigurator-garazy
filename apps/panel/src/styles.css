@@ -972,6 +972,9 @@ details summary {
 .badge--q-rejected {
   color: var(--s-rejected);
 }
+.badge--q-ready {
+  color: var(--s-contacted);
+}
 .badge--q-sent {
   color: var(--s-quoted);
 }
@@ -1105,6 +1108,72 @@ details summary {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.steps button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--c-text-muted);
+  text-align: left;
+  cursor: pointer;
+}
+.steps button:hover:enabled {
+  background: var(--c-hover);
+}
+.steps button:disabled {
+  cursor: default;
+}
+.steps .is-done button {
+  color: var(--c-text);
+}
+.steps button[aria-current='step'] {
+  border-color: var(--c-accent-strong);
+  color: var(--c-text);
+  font-weight: 600;
+}
+.steps__mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 13px;
+}
+.steps__note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 12px 0 0;
+}
+.steps-card {
+  margin-bottom: 20px;
+}
+.steps-card > .link-btn {
+  margin-top: 8px;
+}
+.history__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
 }
 .quote__form {
   border: 0;
@@ -1320,6 +1389,23 @@ details summary {
     width: 100%;
     display: grid;
     grid-template-columns: 1fr 1fr;
+  }
+  .quote__actions--share {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .quote__actions--share .btn:not(.btn--primary) {
+    padding: 0 6px;
+  }
+  .quote__actions--share .btn:not(.btn--primary) svg {
+    display: none;
+  }
+  .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .steps button {
+    gap: 8px;
+    padding: 6px 8px;
+    line-height: 1.25;
   }
   .quote__actions .btn--primary {
     grid-column: 1 / -1;

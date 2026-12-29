@@ -10,6 +10,7 @@ const ICON = { size: 20, strokeWidth: 1.75 } as const;
 const TABS: [QuoteStatus | '', string][] = [
   ['', 'Wszystkie'],
   ['draft', 'Szkice'],
+  ['ready', 'Gotowe do wysłania'],
   ['sent', 'Wysłane'],
   ['ordered', 'Zamówienia'],
   ['rejected', 'Odrzucone'],

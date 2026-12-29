@@ -10,6 +10,7 @@ export const STATUS_LABEL: Record<InquiryStatus, string> = {
 
 export const QUOTE_STATUS_LABEL: Record<QuoteStatus, string> = {
   draft: 'Szkic',
+  ready: 'Gotowa do wysłania',
   sent: 'Wysłana',
   ordered: 'Zamówienie',
   rejected: 'Odrzucona',

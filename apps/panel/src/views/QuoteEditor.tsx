@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
   ArrowUp,
+  Check,
   ClipboardCheck,
   Copy,
   Download,
@@ -27,6 +28,7 @@ import {
 } from '@garage/shared';
 import { NumInput } from '../components/NumInput';
 import { SectionToggles, VatFields } from '../components/quote-fields';
+import { QuoteHistory, QuoteSteps } from '../components/QuoteStatus';
 import { QuoteBadge } from '../components/StatusBadge';
 import { api, ApiError, loadTenant, pdfUrl, type Quote } from '../lib/api';
 import { formatAmount } from '../lib/format';
@@ -79,11 +81,13 @@ export function QuoteEditor({ id }: { id: string }) {
   /** Requests go one after another, so an older version never overwrites a newer one. */
   const queue = useRef<Promise<void>>(Promise.resolve());
   const rendered = useRef(false);
+  const status = useRef<QuoteStatus>('draft');
 
   const load = useCallback(async () => {
     try {
       const [quote, tenant] = await Promise.all([api<Quote>(`/quotes/${id}`), loadTenant()]);
       rendered.current = quote.hasRenders;
+      status.current = quote.status;
       setQ(quote);
       setData(quote.data);
       setSlug(tenant.slug);
@@ -111,6 +115,11 @@ export function QuoteEditor({ id }: { id: string }) {
         if (pending.current === body) {
           pending.current = null;
           setSave('saved');
+          // An edit after the draft stage adds to the history. The form keeps its own content.
+          if (status.current !== 'draft') {
+            const { events } = await api<Quote>(`/quotes/${id}`);
+            setQ((old) => old && { ...old, events });
+          }
         }
       } catch (e) {
         setSave('error');
@@ -187,9 +196,9 @@ export function QuoteEditor({ id }: { id: string }) {
   const set = (next: Partial<QuoteData>) => update({ ...data, ...next });
   const mode = data.vatRate === null ? '' : data.pricesInclVat ? ' brutto' : ' netto';
 
-  const setStatus = async (status: QuoteStatus) => {
+  const setStatus = async (next: QuoteStatus) => {
     await flush();
-    await api(`/quotes/${id}/status`, { method: 'PATCH', json: { status } });
+    await api(`/quotes/${id}/status`, { method: 'PATCH', json: { status: next } });
     await load();
   };
 
@@ -236,10 +245,18 @@ export function QuoteEditor({ id }: { id: string }) {
         }
         throw e;
       }
-      if (q.status === 'draft') await setStatus('sent');
     }, 'Nie udało się udostępnić PDF.');
 
-  const order = () => act(() => setStatus('ordered'), 'Nie udało się zapisać zamówienia.');
+  const changeStatus = (next: QuoteStatus) =>
+    void act(() => setStatus(next), 'Nie udało się zmienić statusu oferty.');
+  const next = {
+    draft: { to: 'ready', label: 'Gotowa do wysłania', Icon: Check },
+    ready: { to: 'sent', label: 'Oznacz jako wysłaną', Icon: Send },
+    sent: { to: 'ordered', label: 'Zapisz jako zamówienie', Icon: ClipboardCheck },
+    ordered: null,
+    rejected: null,
+  } as const;
+  const step = next[q.status];
   const copy = () =>
     act(async () => {
       await flush();
@@ -292,25 +309,12 @@ export function QuoteEditor({ id }: { id: string }) {
           </p>
         </div>
         <div className="quote__more">
-          {q.status === 'draft' && (
-            <button
-              type="button"
-              className="btn"
-              disabled={busy}
-              onClick={() =>
-                void act(() => setStatus('sent'), 'Nie udało się zmienić statusu oferty.')
-              }
-            >
-              <Send {...ICON} aria-hidden />
-              Oznacz jako wysłaną
-            </button>
-          )}
           {ordered && (
             <button
               type="button"
               className="btn"
               disabled={busy}
-              onClick={() => void act(() => setStatus('sent'), 'Nie udało się cofnąć zamówienia.')}
+              onClick={() => changeStatus('sent')}
             >
               <Pencil {...ICON} aria-hidden />
               Cofnij zamówienie i edytuj
@@ -334,6 +338,8 @@ export function QuoteEditor({ id }: { id: string }) {
           )}
         </div>
       </div>
+
+      <QuoteSteps quote={q} busy={busy} onChange={changeStatus} />
 
       <fieldset className="quote__form" disabled={ordered}>
         <legend className="visually-hidden">Treść oferty</legend>
@@ -476,6 +482,7 @@ export function QuoteEditor({ id }: { id: string }) {
                 onChange={(sections) => set({ sections })}
               />
             </section>
+            <QuoteHistory quote={q} />
           </div>
         </div>
       </fieldset>
@@ -492,29 +499,30 @@ export function QuoteEditor({ id }: { id: string }) {
             {message}
           </p>
         )}
-        <div className="quote__actions">
+        <div className={`quote__actions${canShareFiles ? ' quote__actions--share' : ''}`}>
           <button type="button" className="btn" disabled={busy} onClick={preview}>
             <Eye {...ICON} aria-hidden />
             Podgląd
           </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() => void (canShareFiles ? share() : download())}
-          >
-            {canShareFiles ? <Share2 {...ICON} aria-hidden /> : <Download {...ICON} aria-hidden />}
-            {canShareFiles ? 'Wyślij PDF' : 'Pobierz PDF'}
+          <button type="button" className="btn" disabled={busy} onClick={() => void download()}>
+            <Download {...ICON} aria-hidden />
+            Pobierz PDF
           </button>
-          {!ordered && (
+          {canShareFiles && (
+            <button type="button" className="btn" disabled={busy} onClick={() => void share()}>
+              <Share2 {...ICON} aria-hidden />
+              Wyślij PDF
+            </button>
+          )}
+          {step && (
             <button
               type="button"
               className="btn btn--primary"
               disabled={busy}
-              onClick={() => void order()}
+              onClick={() => changeStatus(step.to)}
             >
-              <ClipboardCheck {...ICON} aria-hidden />
-              Zapisz jako zamówienie
+              <step.Icon {...ICON} aria-hidden />
+              {step.label}
             </button>
           )}
         </div>
