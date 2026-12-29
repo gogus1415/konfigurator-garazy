@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { eq, isNotNull, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -382,8 +382,12 @@ describe('isolation', () => {
     const linked = await create({ inquiryId: sample.items[0]!.id }, a);
     await call('PUT', `/quotes/${linked}/renders`, a, { front: picture, back: picture });
     const [file] = await ctx.db.select().from(files).where(eq(files.quoteId, linked));
+    const [own] = await ctx.db.select().from(quotes).where(eq(quotes.id, linked));
+    const session = eq(quotes.demoSession, own!.demoSession!);
+    // Samples and the two above.
+    expect(await ctx.db.select().from(quotes).where(session)).toHaveLength(6);
     await call('POST', '/auth/logout', a);
-    expect(await ctx.db.select().from(quotes).where(isNotNull(quotes.demoSession))).toEqual([]);
+    expect(await ctx.db.select().from(quotes).where(session)).toEqual([]);
     expect(await readdir(path.dirname(path.join(ctx.uploadDir, file!.path)))).not.toContain(
       path.basename(file!.path),
     );
