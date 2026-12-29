@@ -105,10 +105,13 @@ export interface ListItem {
   postalCode: string;
   width: number;
   length: number;
+  /** The order or the newest offer in play; null = nobody has prepared one yet. */
+  quote: { status: QuoteStatus; gross: number; count: number } | null;
 }
 
 export interface ListResult {
   items: ListItem[];
+  currency: 'PLN' | 'EUR';
   total: number;
   page: number;
   pageSize: number;

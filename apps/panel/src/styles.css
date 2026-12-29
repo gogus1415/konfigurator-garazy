@@ -431,6 +431,9 @@ textarea {
   font-weight: 500;
   text-decoration: none;
 }
+.table__label {
+  display: none;
+}
 .table a:hover {
   text-decoration: underline;
 }
@@ -741,7 +744,7 @@ textarea {
   .table tr {
     display: grid;
     grid-template-columns: 1fr auto;
-    grid-template-areas: 'num date' 'client status' 'dims postal';
+    grid-template-areas: 'num date' 'client status' 'dims postal' 'offer offer';
     gap: 4px 12px;
     padding: 12px 14px;
     border-bottom: 1px solid var(--c-line);
@@ -764,6 +767,18 @@ textarea {
   .table td:nth-child(6) {
     grid-area: status;
     text-align: right;
+  }
+  .table td:nth-child(7) {
+    grid-area: offer;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    font-size: 14px;
+  }
+  .table__label {
+    display: inline;
+    color: var(--c-text-muted);
   }
   .table td:nth-child(4) {
     grid-area: dims;

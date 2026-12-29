@@ -38,7 +38,7 @@ test('inquiry from the configurator appears in the producer panel', async ({ pag
   await expect(page.getByRole('img', { name: 'Zrzut konfiguracji' })).toBeVisible();
 
   await page.getByTestId('status-select').selectOption('contacted');
-  await expect(page.getByTestId('timeline')).toContainText('Nowe → W kontakcie');
+  await expect(page.getByTestId('timeline')).toContainText('Nowe → W trakcie');
   await page.getByPlaceholder('Notatka wewnętrzna (klient jej nie widzi)').fill('Oddzwonić jutro');
   await page.getByRole('button', { name: 'Dodaj notatkę' }).click();
   await expect(page.getByTestId('timeline')).toContainText('Oddzwonić jutro');

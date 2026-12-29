@@ -1,12 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { and, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import sharp from 'sharp';
 import { applyAdjustments, price, quoteLinesFromPrice } from '@garage/pricing';
 import {
   quoteDataSchema,
   quoteTotals,
   type GarageConfig,
+  type InquiryStatus,
   type Lang,
   type QuoteData,
   type QuoteLine,
@@ -162,13 +163,19 @@ export async function insertQuote(
       action: 'created',
       grossCents: row!.grossCents,
     });
-    if (q.inquiryId)
+    if (q.inquiryId) {
       await tx.insert(inquiryEvents).values({
         inquiryId: q.inquiryId,
         userId: u.id,
         type: 'quote',
         data: { action: 'created', number: row!.number },
       });
+      const [inquiry] = await tx
+        .select({ status: inquiries.status })
+        .from(inquiries)
+        .where(eq(inquiries.id, q.inquiryId));
+      if (inquiry?.status === 'new') await moveInquiry(tx, u, q.inquiryId, 'new', 'contacted');
+    }
     return row!;
   });
 }
@@ -244,27 +251,44 @@ export async function setQuoteStatus(
       type: 'quote',
       data: { action: status, number: row!.number, orderNumber: row!.orderNumber },
     });
+    if (!inquiry) return;
+    const answered = (x: QuoteStatus) => x === 'sent' || x === 'ordered';
+    let next: InquiryStatus | null = null;
+    if (status === 'ordered') next = 'ordered';
     // A rejected offer may be followed by another one, so the inquiry itself stays open.
-    const next =
-      status === 'ordered'
-        ? 'ordered'
-        : inquiry?.status === 'ordered' && q.status === 'ordered'
-          ? 'quoted'
-          : status === 'sent' && inquiry && ['new', 'contacted'].includes(inquiry.status)
-            ? 'quoted'
-            : null;
-    if (!next || !inquiry || inquiry.status === next) return;
-    await tx
-      .update(inquiries)
-      .set({ status: next, updatedAt: new Date() })
-      .where(eq(inquiries.id, q.inquiryId));
-    await tx.insert(inquiryEvents).values({
-      inquiryId: q.inquiryId,
-      userId: u.id,
-      type: 'status',
-      data: { from: inquiry.status, to: next },
-    });
+    else if (q.status === 'ordered' && inquiry.status === 'ordered') next = 'quoted';
+    else if (status === 'sent' && ['new', 'contacted'].includes(inquiry.status)) next = 'quoted';
+    // Taken back for more work: the customer waits again, unless another offer went out.
+    if (
+      (status === 'draft' || status === 'ready') &&
+      answered(q.status) &&
+      ['quoted', 'ordered'].includes(inquiry.status)
+    ) {
+      const others = await tx
+        .select({ status: quotes.status })
+        .from(quotes)
+        .where(and(eq(quotes.inquiryId, q.inquiryId), ne(quotes.id, q.id)));
+      if (!others.some((o) => answered(o.status))) next = 'contacted';
+    }
+    if (next) await moveInquiry(tx, u, q.inquiryId, inquiry.status, next);
   });
+}
+
+async function moveInquiry(
+  tx: Tx,
+  u: SessionUser,
+  inquiryId: string,
+  from: InquiryStatus,
+  to: InquiryStatus,
+) {
+  if (from === to) return;
+  await tx
+    .update(inquiries)
+    .set({ status: to, updatedAt: new Date() })
+    .where(eq(inquiries.id, inquiryId));
+  await tx
+    .insert(inquiryEvents)
+    .values({ inquiryId, userId: u.id, type: 'status', data: { from, to } });
 }
 
 export async function quotePdf(

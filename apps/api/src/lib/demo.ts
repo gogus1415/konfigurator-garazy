@@ -221,10 +221,10 @@ export async function seedDemoSession(
     });
     await tx.insert(inquiryEvents).values(events);
 
-    // An offer for every inquiry that was priced, so the home page and the offers have content.
+    // Offers for every inquiry that was priced, and unfinished ones for those in progress, so the home page and the offers have content.
     const offers = await Promise.all(
       ids
-        .filter((r) => r.status === 'quoted' || r.status === 'ordered')
+        .filter((r) => ['contacted', 'quoted', 'ordered'].includes(r.status))
         .map(async (r) => {
           const age = now - r.createdAt.getTime();
           const createdAt = new Date(now - age * 0.8);
@@ -249,7 +249,13 @@ export async function seedDemoSession(
             ...(orderedAt
               ? { orderNumber: `${t.inquiryPrefix}-Z-${suffix}`, orderSeq: 0, orderedAt }
               : {}),
-            status: orderedAt ? ('ordered' as const) : ('sent' as const),
+            status: orderedAt
+              ? ('ordered' as const)
+              : r.status === 'quoted'
+                ? ('sent' as const)
+                : r.seq % 2
+                  ? ('draft' as const)
+                  : ('ready' as const),
             data,
             ...derived(data),
             config: r.config,
@@ -266,7 +272,15 @@ export async function seedDemoSession(
         const e = { quoteId: q.id, userId, grossCents: q.grossCents };
         return [
           { ...e, action: 'created' as const, createdAt: q.createdAt },
-          { ...e, action: 'sent' as const, createdAt: sentAt },
+          ...(q.status === 'draft'
+            ? []
+            : [
+                {
+                  ...e,
+                  action: q.status === 'ready' ? ('ready' as const) : ('sent' as const),
+                  createdAt: sentAt,
+                },
+              ]),
           ...(q.orderedAt ? [{ ...e, action: 'ordered' as const, createdAt: q.orderedAt }] : []),
         ];
       }),

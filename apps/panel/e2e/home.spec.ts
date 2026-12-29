@@ -10,9 +10,9 @@ test('home page shows numbers and a chart, and leads to the lists', async ({ pag
   await page.fill('#password', 'e2e-haslo-demo-12345');
   await page.getByRole('button', { name: 'Zaloguj się' }).click();
 
-  // The demo login starts with 10 inquiries and offers for the four that were priced.
+  // The demo login starts with 10 inquiries and offers for the six in progress or priced.
   const tiles = page.getByTestId('tiles').locator('.tiles__value');
-  await expect(tiles).toHaveText(['10', '4', '2', /^[1-9][\d\s]*zł$/]);
+  await expect(tiles).toHaveText(['10', '6', '2', /^[1-9][\d\s]*zł$/]);
   const groups = page.getByTestId('chart').getByRole('img');
   await expect(groups).toHaveCount(12);
   await groups.last().hover();
@@ -37,7 +37,17 @@ test('home page shows numbers and a chart, and leads to the lists', async ({ pag
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0);
 
-  await page.getByRole('link', { name: 'Wycenione 2' }).click();
+  await page.getByRole('link', { name: 'Odpowiedziano 2' }).click();
   await expect(page.getByTestId('inquiry-table').locator('tbody tr')).toHaveCount(2);
+  await page.getByRole('tab', { name: 'Do zrobienia 5' }).click();
+  const rows = page.getByTestId('inquiry-table').locator('tbody tr');
+  await expect(rows).toHaveCount(5);
+  await expect(rows.filter({ hasText: 'Szkic' })).toHaveCount(1);
+  await expect(rows.filter({ hasText: 'Gotowa do wysłania' })).toHaveCount(1);
+  await expect(rows.filter({ hasText: 'Brak' })).toHaveCount(3);
+  await page.getByRole('tab', { name: 'Wszystkie' }).click();
+  await expect(rows).toHaveCount(10);
+  await page.getByRole('button', { name: 'Tryb jasny' }).click();
+  await shot('zapytania');
   expect(errors).toEqual([]);
 });

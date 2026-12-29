@@ -29,6 +29,13 @@
       "when": 1798535373303,
       "tag": "0003_quote_events",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798537614233,
+      "tag": "0004_inquiry_in_progress",
+      "breakpoints": true
     }
   ]
 }

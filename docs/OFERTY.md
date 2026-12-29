@@ -17,6 +17,18 @@ Logo i kolor widać też w konfiguratorze dla klientów (zmiana pojawia się w c
 6. Wysłaną ofertę można dalej poprawiać i oznaczyć jako wysłaną ponownie. **Historia** pokazuje każdy krok: datę, osobę i kwotę.
 7. **Zapisz jako zamówienie**: dokument dostaje numer zamówienia i blokuje się przed zmianami, a zapytanie ma status „Zamówione”.
 
+## Statusy zapytań
+
+| Status        | Kiedy                                          |
+| ------------- | ---------------------------------------------- |
+| Nowe          | nikt się nim jeszcze nie zajął                 |
+| W trakcie     | powstaje oferta: szkic albo gotowa do wysłania |
+| Odpowiedziano | oferta oznaczona jako wysłana                  |
+| Zamówione     | oferta zapisana jako zamówienie                |
+| Odrzucone     | ustawiasz ręcznie                              |
+
+Status zmienia się sam razem z ofertą, można go też ustawić ręcznie w zapytaniu. Zakładka **Do zrobienia** na liście to Nowe i W trakcie razem, a kolumna **Oferta** pokazuje status i kwotę oferty albo „Brak”.
+
 ## Dobrze wiedzieć
 
 - Marża i ceny materiałów z cennika nigdy nie są widoczne w ofercie.
