@@ -90,6 +90,10 @@ test('sends an inquiry and shows the thank-you screen', async ({ page }) => {
   await expect(page.getByTestId('thanks')).toBeVisible();
   await expect(page.getByTestId('inquiry-number')).toHaveText(/DEMO-\d{4}/);
   await expect(page.locator('#thanks-link')).toHaveValue(/[?&]c=1/);
+  // Closing returns to the same project.
+  await page.getByTestId('thanks-close').click();
+  await expect(page.getByTestId('thanks')).toBeHidden();
+  await expect(page.getByTestId('summary-bar')).toContainText('3,50 × 5,50 m');
 });
 
 test('AR view loads the model and offers a QR code on desktop', async ({ page }, info) => {
@@ -110,11 +114,43 @@ test('places the garage on a site photo and attaches it to the summary', async (
   await page
     .getByTestId('photo-input')
     .setInputFiles(new URL('./fixtures/dzialka.jpg', import.meta.url).pathname);
-  await expect(page.locator('[data-testid^="corner-"]').first()).toBeVisible();
+  const area = page.getByTestId('photo-area');
+  await expect(area).toBeVisible();
+  // The photo (4:3) is never stretched.
+  const box = (await area.boundingBox())!;
+  expect(box.width / box.height).toBeCloseTo(4 / 3, 1);
+
+  // Dragging anywhere moves the garage; the turning handle follows it.
+  const turn = page.getByTestId('photo-turn');
+  const before = (await turn.boundingBox())!;
+  const [x, y] = [box.x + box.width * 0.5, box.y + box.height * 0.5];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + box.width * 0.15, y - box.height * 0.05, { steps: 4 });
+  await page.mouse.up();
+  const after = (await turn.boundingBox())!;
+  expect(after.x - before.x).toBeGreaterThan(box.width * 0.08);
+
+  // The handle turns the garage without moving it.
+  const angle = page.getByLabel('Obrót');
+  const start = Number(await angle.inputValue());
+  await page.mouse.move(after.x + 22, after.y + 22);
+  await page.mouse.down();
+  await page.mouse.move(after.x + 72, after.y + 22, { steps: 4 });
+  await page.mouse.up();
+  expect(Number(await angle.inputValue())).toBe(start + 30);
+
+  await page.getByTestId('photo-perspective').click();
+  await page.getByTestId('horizon-both').press('ArrowUp');
+  await expect(page.getByTestId('horizon-left')).toBeVisible();
   await page.getByTestId('photo-save').click();
   await expect(page.getByTestId('photo-dialog')).toBeHidden({ timeout: 20_000 });
   await page.getByTestId('tab-summary').click();
   await expect(page.getByRole('img', { name: 'Zdjęcie dołączone do zapytania' })).toBeVisible();
+  // Opening the dialog again keeps the photo and the position.
+  await page.getByRole('button', { name: 'Zdjęcie dołączone do zapytania' }).click();
+  await expect(area).toBeVisible();
+  expect(Number(await angle.inputValue())).toBe(start + 30);
   expect(errors).toEqual([]);
 });
 

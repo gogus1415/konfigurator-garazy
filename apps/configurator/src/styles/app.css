@@ -831,6 +831,11 @@ button {
   width: 100%;
 }
 
+.btn[aria-pressed='true'] {
+  border-color: var(--c-accent-strong);
+  color: var(--c-accent-strong);
+}
+
 .btn--small {
   min-height: 36px;
   padding: 0 12px;
@@ -1333,16 +1338,36 @@ button {
   padding: 8px 0;
 }
 
+.photo-editor {
+  --photo-h: calc(100dvh - 218px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 24px;
+  align-items: start;
+}
+
+/* The width follows the height limit, so the photo always keeps its proportions. */
 .photo-area {
   position: relative;
-  width: 100%;
-  max-height: 62dvh;
+  width: min(100%, calc(var(--photo-h) * var(--ratio)));
+  aspect-ratio: var(--ratio);
   margin: 0 auto;
   background: var(--c-scene);
   border-radius: var(--radius);
   overflow: hidden;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.photo-area:active {
+  cursor: grabbing;
+}
+
+.photo-area:focus-visible {
+  outline: 2px solid var(--c-accent-strong);
+  outline-offset: 2px;
 }
 
 .photo-area img,
@@ -1353,19 +1378,34 @@ button {
   width: 100%;
   height: 100%;
   display: block;
+  pointer-events: none;
 }
 
-.photo-area canvas.is-hidden {
-  visibility: hidden;
+.photo-area button svg {
+  position: static;
+  width: 20px;
+  height: 20px;
 }
 
-.photo-area svg polygon {
+.photo-guides line,
+.photo-guides polygon {
   fill: none;
-  stroke: var(--c-accent);
-  stroke-width: 0.35;
-  stroke-dasharray: 1.2 0.8;
+  stroke: #ffffff;
+  stroke-width: 1px;
+  stroke-opacity: 0.6;
   vector-effect: non-scaling-stroke;
+}
+
+.photo-guides polygon {
+  stroke: var(--c-accent);
   stroke-width: 2px;
+  stroke-opacity: 1;
+}
+
+.photo-guides .photo-horizon {
+  stroke: var(--c-accent);
+  stroke-width: 2px;
+  stroke-opacity: 1;
 }
 
 .photo-handle {
@@ -1374,46 +1414,79 @@ button {
   height: 44px;
   margin: -22px 0 0 -22px;
   padding: 0;
-  border: 0;
-  background: transparent;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  border-radius: 50%;
+  background: #ffffff;
+  color: #1e2226;
   display: grid;
   place-items: center;
-  cursor: grab;
+  cursor: ew-resize;
   touch-action: none;
-  z-index: 2;
 }
 
-.photo-handle span {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 2px solid #ffffff;
-  background: var(--c-accent-strong);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
-}
-
-.photo-handle--br span,
-.photo-handle--bl span {
-  background: #ffffff;
-  border-color: var(--c-accent-strong);
-}
-
-.photo-handle:active {
-  cursor: grabbing;
+.photo-handle--horizon {
+  cursor: ns-resize;
 }
 
 .photo-controls {
   display: grid;
-  grid-template-columns: 1fr 1fr auto;
   gap: 16px;
-  align-items: end;
-  margin-top: 16px;
 }
 
-@media (max-width: 640px) {
-  .photo-controls {
-    grid-template-columns: 1fr;
-    gap: 8px;
+.photo-controls .field,
+.photo-controls .hint {
+  margin: 0;
+}
+
+.photo-touch-hint {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .photo-touch-hint {
+    display: inline;
+  }
+}
+
+@media (max-width: 760px) {
+  .photo-editor {
+    --photo-h: 48dvh;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  /* The photo stays in view while the controls below it scroll. */
+  .photo-stage {
+    position: sticky;
+    top: -16px;
+    z-index: 1;
+    margin: -16px -16px 0;
+    padding: 16px 16px 8px;
+    background: var(--c-bg);
+  }
+}
+
+/* Phone held sideways: the dialog takes the whole screen. */
+@media (max-height: 480px) {
+  .dialog {
+    padding: 0;
+  }
+  .dialog__box,
+  .dialog__box--wide {
+    width: 100%;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .dialog__head,
+  .dialog__foot {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .dialog__body {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .photo-editor {
+    --photo-h: calc(100dvh - 134px);
   }
 }
 
