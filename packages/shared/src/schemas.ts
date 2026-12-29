@@ -372,6 +372,8 @@ export type InquiryInput = z.infer<typeof inquiryInputSchema>;
 
 export const INQUIRY_STATUSES = ['new', 'contacted', 'quoted', 'ordered', 'rejected'] as const;
 export const inquiryStatusSchema = z.enum(INQUIRY_STATUSES);
+/** Statuses in which the customer is still waiting for an answer. */
+export const TODO_STATUSES = ['new', 'contacted'] as const satisfies readonly InquiryStatus[];
 export type InquiryStatus = z.infer<typeof inquiryStatusSchema>;
 
 /* ------------------------------------------------------------------ */

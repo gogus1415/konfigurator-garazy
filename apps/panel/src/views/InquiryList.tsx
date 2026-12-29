@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
-import { INQUIRY_STATUSES, type InquiryStatus } from '@garage/shared';
+import { INQUIRY_STATUSES, TODO_STATUSES, type InquiryStatus } from '@garage/shared';
 import { api, csvUrl, type ListResult } from '../lib/api';
-import { formatDate, formatNum, STATUS_LABEL } from '../lib/format';
+import { formatDate, formatMoney, formatNum, STATUS_LABEL } from '../lib/format';
 import { navigate } from '../lib/router';
-import { StatusBadge } from '../components/StatusBadge';
+import { QuoteBadge, StatusBadge } from '../components/StatusBadge';
 
 const ICON = { size: 20, strokeWidth: 1.75 } as const;
 
@@ -12,7 +12,7 @@ export function InquiryList({ query }: { query: URLSearchParams }) {
   const [data, setData] = useState<ListResult | null>(null);
   const [error, setError] = useState(false);
   const [search, setSearch] = useState(query.get('q') ?? '');
-  const status = (query.get('status') ?? '') as InquiryStatus | '';
+  const status = (query.get('status') ?? '') as InquiryStatus | 'todo' | '';
   const page = Number(query.get('page') ?? '1') || 1;
   const from = query.get('from') ?? '';
   const to = query.get('to') ?? '';
@@ -56,6 +56,7 @@ export function InquiryList({ query }: { query: URLSearchParams }) {
   }
 
   const totalAll = data ? Object.values(data.counts).reduce((s, n) => s + (n ?? 0), 0) : 0;
+  const todo = TODO_STATUSES.reduce((s, x) => s + (data?.counts[x] ?? 0), 0);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const csvParams = new URLSearchParams(query);
   csvParams.delete('page');
@@ -79,6 +80,14 @@ export function InquiryList({ query }: { query: URLSearchParams }) {
             onClick={() => update({ status: null, page: null })}
           >
             Wszystkie <span className="count">{totalAll}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={status === 'todo'}
+            onClick={() => update({ status: 'todo', page: null })}
+          >
+            Do zrobienia <span className="count">{todo}</span>
           </button>
           {INQUIRY_STATUSES.map((s) => (
             <button
@@ -155,6 +164,7 @@ export function InquiryList({ query }: { query: URLSearchParams }) {
                 <th>Wymiary</th>
                 <th>Kod pocztowy</th>
                 <th>Status</th>
+                <th>Oferta</th>
               </tr>
             </thead>
             <tbody>
@@ -180,6 +190,20 @@ export function InquiryList({ query }: { query: URLSearchParams }) {
                   <td className="num">{i.postalCode}</td>
                   <td>
                     <StatusBadge status={i.status} />
+                  </td>
+                  <td>
+                    <span className="table__label">Oferta:</span>
+                    {i.quote ? (
+                      <>
+                        <QuoteBadge status={i.quote.status} />
+                        <div className="muted small num">
+                          {formatMoney(i.quote.gross, data.currency)}
+                          {i.quote.count > 1 && ` · ofert: ${i.quote.count}`}
+                        </div>
+                      </>
+                    ) : (
+                      <span className="muted">Brak</span>
+                    )}
                   </td>
                 </tr>
               ))}

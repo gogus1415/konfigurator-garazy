@@ -240,6 +240,38 @@ describe('offers', () => {
     expect((await get(id)).orderNumber).toBe(q.orderNumber);
   });
 
+  it('shows on the inquiry list what still needs work', async () => {
+    const asked = await inquiry();
+    const row = async (status = '') =>
+      (await call('GET', `/inquiries?status=${status}`.replace(/\?status=$/, ''), shop))
+        .json<{ items: { id: string; status: string; quote: unknown }[] }>()
+        .items.find((i) => i.id === asked);
+    const to = (id: string, status: string) =>
+      call('PATCH', `/quotes/${id}/status`, shop, { status });
+    const create = async () =>
+      (await call('POST', '/quotes', shop, { inquiryId: asked })).json<{ id: string }>().id;
+
+    expect(await row()).toMatchObject({ status: 'new', quote: null });
+    const first = await create();
+    expect(await row('todo')).toMatchObject({ status: 'contacted', quote: { status: 'draft' } });
+    await to(first, 'ready');
+    expect(await row('todo')).toMatchObject({ status: 'contacted', quote: { status: 'ready' } });
+    await to(first, 'sent');
+    expect(await row('todo')).toBeUndefined();
+    expect(await row()).toMatchObject({ status: 'quoted', quote: { status: 'sent', count: 1 } });
+    await to(first, 'draft');
+    expect(await row('todo')).toMatchObject({ status: 'contacted' });
+
+    // With another offer already sent, taking one back changes nothing for the customer.
+    await to(first, 'sent');
+    const second = await create();
+    await to(second, 'sent');
+    await to(second, 'draft');
+    expect(await row()).toMatchObject({ status: 'quoted', quote: { status: 'draft', count: 2 } });
+    await to(first, 'ordered');
+    expect(await row()).toMatchObject({ status: 'ordered', quote: { status: 'ordered' } });
+  });
+
   it('keeps the history of steps, and a PDF does not change the status', async () => {
     const r = await call('POST', '/quotes', shop, {});
     const { id } = r.json<{ id: string }>();
@@ -428,7 +460,7 @@ describe('isolation', () => {
     const [own] = await ctx.db.select().from(quotes).where(eq(quotes.id, linked));
     const session = eq(quotes.demoSession, own!.demoSession!);
     // Samples and the two above.
-    expect(await ctx.db.select().from(quotes).where(session)).toHaveLength(6);
+    expect(await ctx.db.select().from(quotes).where(session)).toHaveLength(8);
     await call('POST', '/auth/logout', a);
     expect(await ctx.db.select().from(quotes).where(session)).toEqual([]);
     expect(await readdir(path.dirname(path.join(ctx.uploadDir, file!.path)))).not.toContain(

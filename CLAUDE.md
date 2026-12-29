@@ -111,7 +111,7 @@ Wzorzec: konfiguratory samochodowe premium i dobre narzędzia SaaS. Spokojnie, t
 ## 7. Panel producenta
 
 - Logowanie e-mail + hasło (argon2), reset hasła mailem, sesje httpOnly. Każdy producent widzi tylko swoje dane (izolacja tenantów testowana).
-- Lista zapytań: data, klient, wymiary, miejscowość/kod, status (nowe, w kontakcie, wycenione, zamówione, odrzucone), filtrowanie i wyszukiwarka.
+- Lista zapytań: data, klient, wymiary, miejscowość/kod, status (nowe, w trakcie, odpowiedziano, zamówione, odrzucone), filtrowanie i wyszukiwarka.
 - Szczegóły: dane kontaktowe, pełna specyfikacja, interaktywny podgląd 3D, zdjęcie z działki, notatki wewnętrzne, historia statusów.
 - Wycena wewnętrzna: wynik silnika `pricing` z rozbiciem (konstrukcja, blacha, bramy, dodatki, transport wg km od siedziby), pole ręcznej korekty i rabatu.
 - Powiadomienia o nowym zapytaniu: e-mail (SMTP z env); SMS jako interfejs z adapterem do dopisania później.

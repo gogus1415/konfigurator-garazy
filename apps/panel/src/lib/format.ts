@@ -2,8 +2,8 @@ import type { InquiryStatus, QuoteStatus } from '@garage/shared';
 
 export const STATUS_LABEL: Record<InquiryStatus, string> = {
   new: 'Nowe',
-  contacted: 'W kontakcie',
-  quoted: 'Wycenione',
+  contacted: 'W trakcie',
+  quoted: 'Odpowiedziano',
   ordered: 'Zamówione',
   rejected: 'Odrzucone',
 };

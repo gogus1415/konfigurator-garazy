@@ -125,14 +125,14 @@ it('starts weeks at midnight in Poland', async () => {
 it('demo login has sample offers, and its own first offer still gets number 0001', async () => {
   const c = await login('pokaz@test.pl');
   const s = await stats(c);
-  expect(s.totals).toMatchObject({ inquiries: 10, quotes: 4, orders: 2 });
+  expect(s.totals).toMatchObject({ inquiries: 10, quotes: 6, orders: 2 });
   expect(s.totals.orderValue).toBeGreaterThan(0);
   const { id } = (await call('POST', '/quotes', c, {})).json<{ id: string }>();
   expect((await call('GET', `/quotes/${id}`, c)).json<{ number: string }>().number).toMatch(
     /-0001$/,
   );
   const [row] = await ctx.db.select({ n: sql<number>`count(*)::int` }).from(quotes);
-  expect(row!.n).toBe(8);
+  expect(row!.n).toBe(10);
 });
 
 it('needs a login and a known range', async () => {

@@ -5,7 +5,12 @@ import { and, count, desc, eq, gte, ilike, inArray, lt, ne, or, sql, type SQL } 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { applyAdjustments, billOfMaterials, price } from '@garage/pricing';
-import { describeConfig, inquiryStatusSchema, shortDescription } from '@garage/shared';
+import {
+  describeConfig,
+  inquiryStatusSchema,
+  shortDescription,
+  TODO_STATUSES,
+} from '@garage/shared';
 import {
   files,
   inquiries,
@@ -38,7 +43,8 @@ import { toCsv } from '../lib/csv';
 const loginBody = z.object({ email: z.string().trim().max(200), password: z.string().max(200) });
 const passwordSchema = z.string().min(1).max(200);
 const listQuery = z.object({
-  status: inquiryStatusSchema.optional(),
+  /** `todo` = everything the producer still has to answer. */
+  status: z.union([inquiryStatusSchema, z.literal('todo')]).optional(),
   q: z.string().trim().max(100).optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
@@ -202,7 +208,8 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
 
   function filters(tenantId: string, u: SessionUser, q: z.infer<typeof listQuery>): SQL {
     const conds: SQL[] = [visibleInquiries(tenantId, u)];
-    if (q.status) conds.push(eq(inquiries.status, q.status));
+    if (q.status === 'todo') conds.push(inArray(inquiries.status, [...TODO_STATUSES]));
+    else if (q.status) conds.push(eq(inquiries.status, q.status));
     if (q.from) conds.push(gte(inquiries.createdAt, new Date(`${q.from}T00:00:00`)));
     if (q.to)
       conds.push(lt(inquiries.createdAt, new Date(Date.parse(`${q.to}T00:00:00`) + 86_400_000)));
@@ -253,8 +260,39 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
         .where(visibleInquiries(t.id, req.user!))
         .groupBy(inquiries.status),
     ]);
+    const offers = rows.length
+      ? await db
+          .select({
+            inquiryId: quotes.inquiryId,
+            status: quotes.status,
+            grossCents: quotes.grossCents,
+          })
+          .from(quotes)
+          .where(
+            inArray(
+              quotes.inquiryId,
+              rows.map((r) => r.id),
+            ),
+          )
+          .orderBy(desc(quotes.createdAt))
+      : [];
+    /** The order, or else the newest offer that is still in play. */
+    const offerOf = (id: string) => {
+      const all = offers.filter((o) => o.inquiryId === id);
+      const o =
+        all.find((x) => x.status === 'ordered') ??
+        all.find((x) => x.status !== 'rejected') ??
+        all[0];
+      return o ? { status: o.status, gross: o.grossCents / 100, count: all.length } : null;
+    };
     return {
-      items: rows.map((r) => ({ ...r, width: r.width / 100, length: r.length / 100 })),
+      items: rows.map((r) => ({
+        ...r,
+        width: r.width / 100,
+        length: r.length / 100,
+        quote: offerOf(r.id),
+      })),
+      currency: t.catalog.currency,
       total: total?.n ?? 0,
       page: q.data.page,
       pageSize: q.data.pageSize,
