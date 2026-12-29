@@ -38,7 +38,7 @@ Zakładka **Cennik**: ceny za m² ścian i dachu wg blachy, dopłaty za wykończ
 
 ## 5. Konto producenta (1 min)
 
-Zakładka **Konta** → e-mail, imię, hasło startowe (min. 12 znaków). Przekaż hasło osobnym kanałem; producent może ustawić własne przez „Nie pamiętam hasła”.
+Zakładka **Konta** → e-mail, imię, hasło startowe (dowolne). Przekaż hasło osobnym kanałem; producent może ustawić własne przez „Nie pamiętam hasła”.
 
 ### Konto demo do pokazywania
 

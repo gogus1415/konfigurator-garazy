@@ -622,7 +622,7 @@ function Users({
           <input id="u-name" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="field">
-          <label htmlFor="u-pass">Hasło startowe (min. 12 znaków)</label>
+          <label htmlFor="u-pass">Hasło startowe</label>
           <input
             id="u-pass"
             type="password"

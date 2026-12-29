@@ -54,3 +54,4 @@ Format: data – decyzja – powód.
 - 2026-12-28 – Wpisana cena końcowa niższa od sumy staje się rabatem kwotowym, wyższa podnosi pierwszą pozycję z ilością 1. Marża z cennika jest rozłożona na pozycje i nie widać jej w ofercie. – Sprzedawca myśli ceną końcową, a dokument musi się sumować.
 - 2026-12-28 – Oferty należą do danych klienta: znikają z zapytaniem, w retencji i są w eksporcie RODO. Na koncie demo logo, dane firmy i oferty żyją w sesji (`sessions.brand`, `quotes.demo_session`). – RODO oraz izolacja gości demo.
 - 2026-12-28 – Wysyłka oferty: systemowe „Udostępnij” na telefonie (PDF jako załącznik do e-maila, WhatsApp itd.), pobranie pliku na komputerze. – Serwer pocztowy jest wstrzymany decyzją Dawida.
+- 2026-12-29 – Hasła do panelu mogą być dowolne (min. 1 znak, maks. 200), bez wymogu 12 znaków. – Decyzja Dawida. Zgadywanie haseł nadal ogranicza limit 10 logowań na 15 minut z jednego adresu IP.

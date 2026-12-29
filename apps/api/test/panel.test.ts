@@ -154,16 +154,18 @@ describe('auth', () => {
         headers: H,
         payload: { token, password },
       });
-    expect((await reset('nowe-haslo-123456')).statusCode).toBe(200);
+    expect((await reset('')).statusCode).toBe(400);
+    // Any non-empty password is accepted, however short.
+    expect((await reset('abc')).statusCode).toBe(200);
     expect((await reset('jeszcze-inne-haslo')).statusCode).toBe(400);
-    expect((await login('szef@inny.test', 'nowe-haslo-123456')).status).toBe(200);
+    expect((await login('szef@inny.test', 'abc')).status).toBe(200);
     // Old sessions were logged out.
     const me = await ctx.app.inject({
       url: '/api/panel/auth/me',
       headers: { cookie: otherCookie },
     });
     expect(me.statusCode).toBe(401);
-    otherCookie = (await login('szef@inny.test', 'nowe-haslo-123456')).cookie;
+    otherCookie = (await login('szef@inny.test', 'abc')).cookie;
   });
 });
 
