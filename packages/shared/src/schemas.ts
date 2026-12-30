@@ -76,7 +76,8 @@ export const claddingSchema = z.object({
   id,
   name: localizedSchema,
   surface: z.enum(['wall', 'roof']),
-  profile: z.enum(['trapezoid', 'softline', 'tile']),
+  /** `seam`: standing seam, `sandwich`: insulated wall panel, `ribs`: insulated roof panel. */
+  profile: z.enum(['trapezoid', 'softline', 'tile', 'seam', 'sandwich', 'ribs']),
   orientation: z.enum(['horizontal', 'vertical']),
 });
 export type Cladding = z.infer<typeof claddingSchema>;
@@ -140,6 +141,14 @@ export const ruleSchema = z.discriminatedUnion('kind', [
     message: localizedSchema,
   }),
   z.object({
+    /** An addon that makes no sense with some sheets (felt under insulated panels). */
+    kind: z.literal('addonExcludedByCladding'),
+    addonKind: addonKindSchema,
+    claddings: z.array(id).min(1),
+    severity: z.enum(['error', 'warning']).default('error'),
+    message: localizedSchema,
+  }),
+  z.object({
     kind: z.literal('areaNotice'),
     /** Footprint area in m² above which the notice is shown. */
     maxArea: z.number().positive(),
@@ -148,6 +157,15 @@ export const ruleSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 export type CatalogRule = z.infer<typeof ruleSchema>;
+
+/** Steel section of the frame offered to the customer, in millimetres. */
+export const frameProfileSchema = z.object({
+  id,
+  name: localizedSchema,
+  width: z.number().min(15).max(200),
+  height: z.number().min(15).max(200),
+});
+export type FrameProfile = z.infer<typeof frameProfileSchema>;
 
 export const catalogSchema = z.object({
   currency: z.enum(['PLN', 'EUR']),
@@ -169,6 +187,17 @@ export const catalogSchema = z.object({
     /** Flat roof (modern style): drainage pitch and parapet height above the high side. */
     flatPitchDeg: z.number().min(1).max(10).default(3),
     parapet: z.number().min(0.05).max(0.6).default(0.2),
+    /** Pitches the customer can choose, in degrees; empty = only the automatic pitch. */
+    pitches: z
+      .object({
+        gable: z.array(z.number().min(3).max(45)).default([]),
+        mono: z.array(z.number().min(2).max(30)).default([]),
+      })
+      .default({ gable: [], mono: [] }),
+    /** Highest rise allowed for a pitch chosen by the customer. */
+    maxPitchRise: z.number().min(0.1).max(8).default(2.5),
+    /** Front roof overhangs offered, in metres; empty = not offered. */
+    frontOverhangs: z.array(z.number().positive().max(3)).default([]),
   }),
   claddings: z.array(claddingSchema).min(2),
   colors: z.array(colorSchema).min(1),
@@ -184,8 +213,14 @@ export const catalogSchema = z.object({
     topGap: z.number().min(0),
   }),
   addons: z.array(addonSchema),
-  /** Side canopy (wiatka) next to a garage: width range. */
-  annex: z.object({ width: rangeSchema }).optional(),
+  /** Side canopy (wiatka) next to a garage: width range and how many may be added. */
+  annex: z
+    .object({ width: rangeSchema, maxCount: z.number().int().min(1).max(4).default(1) })
+    .optional(),
+  /** Corner recesses under the roof (an L-shaped garage): size range of both sides. */
+  recess: z.object({ size: rangeSchema }).optional(),
+  /** Steel sections of the frame; the first one is the default. Empty = not offered. */
+  frameProfiles: z.array(frameProfileSchema).default([]),
   /** Ready-made models shown in the first step ("Model"). */
   presets: z.array(z.lazy(() => presetSchema)).default([]),
   rules: z.array(ruleSchema),
@@ -258,15 +293,34 @@ export type Opening = z.infer<typeof openingSchema>;
 const ALL_CLAD = { front: 'clad', back: 'clad', left: 'clad', right: 'clad' } as const;
 
 export const annexSchema = z.object({
-  /** Garage side the canopy is added to; the roof slope on that side is extended over it. */
-  side: z.enum(['left', 'right']),
+  /** Garage side the canopy is added to; the roof on that side is extended over it. */
+  side: wallSchema,
+  /** How far the canopy reaches out from the garage wall. */
   width: z.number().positive(),
-  /** Infill of the canopy's three outer sides (open carport, slats for a kennel, clad woodshed). */
+  /**
+   * Infill of the canopy's three outer sides (open carport, slats for a kennel, clad woodshed).
+   * For a canopy at the front or back wall, `front` is its left end and `back` its right end.
+   */
   front: wallInfillSchema.default('open'),
   back: wallInfillSchema.default('open'),
   outer: wallInfillSchema.default('open'),
 });
 export type Annex = z.infer<typeof annexSchema>;
+
+/** Corners as seen from above with the front wall at the bottom. */
+export const CORNERS = ['frontLeft', 'frontRight', 'backLeft', 'backRight'] as const;
+export const cornerSchema = z.enum(CORNERS);
+export type Corner = z.infer<typeof cornerSchema>;
+
+/** Corner cut out of the garage body; the roof stays above it, carried by a post. */
+export const recessSchema = z.object({
+  corner: cornerSchema,
+  /** Along the front or back wall. */
+  width: z.number().positive(),
+  /** Along the side wall. */
+  depth: z.number().positive(),
+});
+export type Recess = z.infer<typeof recessSchema>;
 
 export const garageConfigSchema = z.object({
   product: productTypeSchema.default('garage'),
@@ -276,6 +330,10 @@ export const garageConfigSchema = z.object({
   roof: z.object({
     type: roofTypeSchema,
     slope: monoSlopeSchema,
+    /** Pitch chosen by the customer, degrees; missing = automatic. */
+    pitch: z.number().min(2).max(45).optional(),
+    /** Extra roof in front of the front wall, metres. */
+    frontOverhang: z.number().min(0).max(3).optional(),
   }),
   wallCladding: id,
   roofCladding: id,
@@ -297,6 +355,11 @@ export const garageConfigSchema = z.object({
     })
     .default(ALL_CLAD),
   annex: annexSchema.nullable().default(null),
+  /** Canopies on further sides; read all of them with `annexesOf`. */
+  moreAnnexes: z.array(annexSchema).max(3).optional(),
+  recesses: z.array(recessSchema).max(4).optional(),
+  /** Catalog id of the steel section; missing = the first one in the catalog. */
+  frameProfile: id.optional(),
   /** Side standing against the customer's house (carport attached to a house wall). */
   house: wallSchema.nullable().default(null),
 });
@@ -315,6 +378,14 @@ export type Preset = z.infer<typeof presetSchema>;
 /* Tenant                                                              */
 /* ------------------------------------------------------------------ */
 
+/** Phone number shown to customers: empty, or something a phone can dial. */
+export const callPhoneSchema = z
+  .string()
+  .trim()
+  .max(32)
+  .regex(/^(\+?[0-9][0-9 ()-]{5,})?$/, 'Numer telefonu: cyfry, spacje i ewentualnie + na początku')
+  .default('');
+
 export const tenantSlugSchema = z
   .string()
   .min(2)
@@ -324,6 +395,10 @@ export const tenantSlugSchema = z
 /** Everything the public configurator needs to render a tenant. */
 export const publicTenantSchema = z.object({
   slug: tenantSlugSchema,
+  /** Phone customers can call while configuring; empty = no call button. */
+  contact: z
+    .object({ phone: callPhoneSchema, hours: z.string().trim().max(60).default('') })
+    .default({ phone: '', hours: '' }),
   theme: themeSchema,
   catalog: catalogSchema,
   defaults: garageConfigSchema,
@@ -394,6 +469,10 @@ export const priceListSchema = z.object({
   }),
   /** Steel frame price per m² of footprint. */
   framePerM2: z.number().min(0),
+  /** Surcharge per m² of footprint for a steel section, by frame profile id. */
+  frameProfilePerM2: z.record(z.string(), z.number().min(0)).default({}),
+  /** One corner recess: extra corner, flashings and fitting. */
+  recessEach: z.number().min(0).default(350),
   /** Price of one opening by opening model id (base size). */
   openings: z.record(z.string(), z.number().min(0)),
   /** Extra per m² of opening area above the smallest size of that model. */

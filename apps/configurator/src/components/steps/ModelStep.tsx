@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { Image as ImageIcon, Info } from 'lucide-react';
-import { formatNumber, PRODUCT_TYPES, type ProductType, type Wall } from '@garage/shared';
+import {
+  annexesOf,
+  formatNumber,
+  planBounds,
+  PRODUCT_TYPES,
+  type GarageConfig,
+  type ProductType,
+  type Wall,
+} from '@garage/shared';
 import { useStore, useTenant } from '../../state/store';
 import { useT } from '../../lib/i18n';
 import { ICON, OptionCard, Segmented } from '../controls';
@@ -23,7 +31,12 @@ export function ModelStep() {
   );
   const shown = presets.filter((p) => p.product === product);
   const attached = config.house !== null;
-  const sides = HOUSE_SIDES.filter((w) => w !== config.annex?.side);
+  const canopies = annexesOf(config).map((a) => a.side);
+  const sides = HOUSE_SIDES.filter((w) => !canopies.includes(w));
+  const size = (c: GarageConfig) => {
+    const b = planBounds(c);
+    return `${formatNumber(lang, b.maxX - b.minX)} × ${formatNumber(lang, b.maxZ - b.minZ)} m`;
+  };
 
   return (
     <>
@@ -50,7 +63,7 @@ export function ModelStep() {
                 selected={presetId === p.id}
                 onSelect={() => applyPreset(p.id)}
                 title={loc(p.name)}
-                meta={`${formatNumber(lang, p.config.width + (p.config.annex?.width ?? 0))} × ${formatNumber(lang, p.config.length)} m${p.description ? ` · ${loc(p.description)}` : ''}`}
+                meta={`${size(p.config)}${p.description ? ` · ${loc(p.description)}` : ''}`}
                 testId={`preset-${p.id}`}
               >
                 <ProductDiagram config={p.config} />
@@ -70,9 +83,7 @@ export function ModelStep() {
               { value: 'none', label: t('house.none') },
               { value: 'attached', label: t('house.attached') },
             ]}
-            onChange={(v) =>
-              setHouse(v === 'none' ? null : config.annex?.side === 'left' ? 'right' : 'left')
-            }
+            onChange={(v) => setHouse(v === 'none' ? null : (sides[0] ?? 'left'))}
           />
           {attached && (
             <>

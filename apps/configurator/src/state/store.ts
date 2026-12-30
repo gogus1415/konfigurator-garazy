@@ -1,18 +1,27 @@
 import { create } from 'zustand';
 import {
   annexClearance,
+  annexesOf,
   newOpeningId,
+  pitchOptions,
   placeOpening,
+  recessAllowed,
+  recessLimits,
   reflowOpenings,
+  t,
   wallLength,
   type Annex,
+  type Catalog,
+  type Corner,
   type GarageConfig,
   type Lang,
   type Opening,
   type OpeningType,
   type PublicTenant,
+  type Recess,
   type Wall,
   type WallInfill,
+  validateConfig,
   wallAccepts,
 } from '@garage/shared';
 import type { PhotoFrame, Placement } from '../photo/placement';
@@ -101,7 +110,11 @@ interface Actions {
   /** Gate/door or slat colour; choosing the wall colour clears the override. */
   setAccentColor(field: 'openingColor' | 'slatColor', id: string): void;
   setWallInfill(wall: Wall, infill: WallInfill): void;
-  setAnnex(annex: Partial<Annex> | null): void;
+  /** Add or change the canopy at a wall; null removes it. */
+  setAnnex(side: Wall, annex: Partial<Omit<Annex, 'side'>> | null): void;
+  /** Add or change a corner recess; null removes it. */
+  setRecess(corner: Corner, size: Partial<Omit<Recess, 'corner'>> | null): void;
+  setFrameProfile(id: string): void;
   setHouse(wall: Wall | null): void;
   selectOpening(id: string | null): void;
   setDragging(d: boolean): void;
@@ -149,8 +162,45 @@ function keepOpenings(config: GarageConfig): Opening[] {
 
 function snapToStep(value: number, min: number, max: number, step: number): number {
   const v = Math.min(max, Math.max(min, value));
-  const snapped = min + Math.round((v - min) / step) * step;
-  return Math.round(Math.min(max, snapped) * 1000) / 1000;
+  let snapped = min + Math.round((v - min) / step) * step;
+  // A limit between two steps: stay below it.
+  while (snapped > max + 1e-9) snapped -= step;
+  return Math.round(Math.max(min, snapped) * 1000) / 1000;
+}
+
+function withAnnexes(config: GarageConfig, list: Annex[]): GarageConfig {
+  const [first = null, ...more] = list;
+  return { ...config, annex: first, moreAnnexes: more };
+}
+
+/** Bring choices that depend on the size back into range, then place the openings again. */
+function settle(config: GarageConfig, catalog: Catalog): GarageConfig {
+  let next = config;
+  if (config.roof.pitch) {
+    // Too steep for this width: take the steepest pitch that still fits.
+    const fitting = pitchOptions(config, catalog.roof)
+      .filter((p) => p.fits && p.deg <= config.roof.pitch! + 1e-6)
+      .map((p) => p.deg);
+    const pitch = fitting.length ? Math.max(...fitting) : undefined;
+    next = { ...next, roof: { ...next.roof, pitch } };
+  }
+  if (config.recesses?.length) {
+    const size = catalog.recess?.size ?? { min: 0.5, max: 6, step: 0.25, default: 1.5 };
+    let kept: Recess[] = [];
+    for (const r of config.recesses) {
+      if (!recessAllowed(config, r.corner)) continue;
+      const lim = recessLimits({ ...next, recesses: kept }, r.corner);
+      if (lim.width < size.min || lim.depth < size.min) continue;
+      const fit = (v: number, max: number) =>
+        snapToStep(v, size.min, Math.min(size.max, max), size.step);
+      kept = [
+        ...kept,
+        { corner: r.corner, width: fit(r.width, lim.width), depth: fit(r.depth, lim.depth) },
+      ];
+    }
+    next = { ...next, recesses: kept };
+  }
+  return reflowOpenings(next, catalog);
 }
 
 /** Preferred walls when adding an opening of a given type. */
@@ -170,7 +220,7 @@ export const useStore = create<Store>()((set, get) => ({
   presetId: null,
   visited: new Set<StepId>(['model']),
   view: 'configure',
-  showDims: false,
+  showDims: true,
   open: false,
   selectedOpening: null,
   dragging: false,
@@ -222,14 +272,14 @@ export const useStore = create<Store>()((set, get) => ({
     const r = tenant.catalog.dimensions[field];
     const v = snapToStep(value, r.min, r.max, r.step);
     if (v === config[field]) return;
-    set({ config: reflowOpenings({ ...config, [field]: v }, tenant.catalog) });
+    set({ config: settle({ ...config, [field]: v }, tenant.catalog) });
   },
 
   setRoof(patch) {
     const { tenant, config } = get();
     if (!tenant) return;
     set({
-      config: reflowOpenings({ ...config, roof: { ...config.roof, ...patch } }, tenant.catalog),
+      config: settle({ ...config, roof: { ...config.roof, ...patch } }, tenant.catalog),
     });
   },
 
@@ -382,44 +432,113 @@ export const useStore = create<Store>()((set, get) => ({
   },
 
   setWallInfill(wall, infill) {
-    const { config } = get();
+    const { config, tenant } = get();
+    if (!tenant) return;
     const next: GarageConfig = {
       ...config,
       walls: { ...config.walls, [wall]: infill },
       house: config.house === wall ? null : config.house,
     };
-    set({ config: { ...next, openings: keepOpenings(next) } });
+    set({ config: settle({ ...next, openings: keepOpenings(next) }, tenant.catalog) });
   },
 
-  setAnnex(patch) {
+  setAnnex(side, patch) {
     const { tenant, config } = get();
     if (!tenant) return;
+    const current = annexesOf(config);
+    const existing = current.find((a) => a.side === side);
     if (patch === null) {
-      set({ config: { ...config, annex: null } });
+      set({
+        config: withAnnexes(
+          config,
+          current.filter((a) => a.side !== side),
+        ),
+      });
       return;
     }
     const range = tenant.catalog.annex?.width ?? { min: 1, max: 6, step: 0.25, default: 2.5 };
-    const base: Annex = config.annex ?? {
-      side: config.house === 'right' ? 'left' : 'right',
-      width: range.default,
-      front: 'open',
-      back: 'open',
-      outer: 'open',
+    const annex: Annex = {
+      ...(existing ?? { width: range.default, front: 'open', back: 'open', outer: 'open' }),
+      ...patch,
+      side,
     };
-    const annex = { ...base, ...patch };
     annex.width = snapToStep(annex.width, range.min, range.max, range.step);
-    if (!config.annex && patch.width === undefined) {
+    let next: Annex[];
+    if (existing) next = current.map((a) => (a === existing ? annex : a));
+    else {
+      // At the limit the oldest canopy makes room, so one tap moves a single canopy.
+      const max = tenant.catalog.annex?.maxCount ?? 1;
+      next = [...current.slice(Math.max(0, current.length - max + 1)), annex];
+    }
+    if (!existing && patch.width === undefined) {
       // New canopy: start with a width that keeps a car-friendly clear height.
       while (
         annex.width - range.step >= range.min - 1e-9 &&
-        (annexClearance({ ...config, annex }, tenant.catalog.roof) ?? 99) < 2
+        (annexClearance(withAnnexes(config, next), tenant.catalog.roof, annex) ?? 99) < 2
       ) {
         annex.width = snapToStep(annex.width - range.step, range.min, range.max, range.step);
       }
     }
     // The canopy cannot stand where the house is.
-    const house = config.house === annex.side ? null : config.house;
-    set({ config: { ...config, annex, house } });
+    const house = config.house === side ? null : config.house;
+    set({ config: { ...withAnnexes(config, next), house } });
+  },
+
+  setRecess(corner, patch) {
+    const { tenant, config } = get();
+    if (!tenant) return;
+    const { catalog } = tenant;
+    const others = (config.recesses ?? []).filter((r) => r.corner !== corner);
+    let recesses = others;
+    if (patch !== null) {
+      const size = catalog.recess?.size ?? { min: 0.75, max: 4, step: 0.25, default: 1.5 };
+      const limits = recessLimits(config, corner);
+      const old = config.recesses?.find((r) => r.corner === corner);
+      const fit = (v: number, max: number) =>
+        snapToStep(v, size.min, Math.min(size.max, max), size.step);
+      if (limits.width < size.min || limits.depth < size.min) return;
+      recesses = [
+        ...others,
+        {
+          corner,
+          width: fit(patch.width ?? old?.width ?? size.default, limits.width),
+          depth: fit(patch.depth ?? old?.depth ?? size.default, limits.depth),
+        },
+      ];
+    }
+    // Gates, doors and windows keep their size: the recess stops where they would not fit.
+    const clashes = (c: GarageConfig) =>
+      validateConfig(c, catalog, 'pl').filter((i) => i.openingId && i.severity === 'error').length;
+    const before = clashes(config);
+    const min = catalog.recess?.size.min ?? 0.75;
+    const step = catalog.recess?.size.step ?? 0.25;
+    const at = (width: number, depth: number) =>
+      settle(
+        {
+          ...config,
+          recesses: recesses.map((r) => (r.corner === corner ? { corner, width, depth } : r)),
+        },
+        catalog,
+      );
+    const wanted = recesses.find((r) => r.corner === corner);
+    let next = settle({ ...config, recesses }, catalog);
+    if (wanted && clashes(next) > before) {
+      const sizes: [number, number][] = [];
+      for (let w = wanted.width; w >= min - 1e-6; w -= step)
+        for (let d = wanted.depth; d >= min - 1e-6; d -= step) sizes.push([w, d]);
+      sizes.sort((a, b) => b[0] * b[1] - a[0] * a[1]);
+      const fitting = sizes.map(([w, d]) => at(w, d)).find((c) => clashes(c) <= before);
+      if (!fitting) {
+        get().showToast(t(get().lang, 'recess.noRoom'));
+        return;
+      }
+      next = fitting;
+    }
+    set({ config: next });
+  },
+
+  setFrameProfile(id) {
+    set({ config: { ...get().config, frameProfile: id } });
   },
 
   setHouse(wall) {
@@ -428,7 +547,12 @@ export const useStore = create<Store>()((set, get) => ({
     let next: GarageConfig = { ...config, house: wall };
     if (wall) {
       next.walls = { ...config.walls, [wall]: 'open' };
-      if (config.annex?.side === wall) next.annex = null;
+      const canopies = annexesOf(config);
+      if (canopies.some((a) => a.side === wall))
+        next = withAnnexes(
+          next,
+          canopies.filter((a) => a.side !== wall),
+        );
       // The roof drains away from the house wall.
       if (next.roof.type !== 'gable' || wall === 'left' || wall === 'right') {
         const types = tenant.catalog.roof.types;
@@ -436,12 +560,12 @@ export const useStore = create<Store>()((set, get) => ({
           next.roof.type === 'gable' ? (types.includes('mono') ? 'mono' : 'gable') : next.roof.type;
         const slope = OPPOSITE[wall];
         if (type !== 'gable' && tenant.catalog.roof.monoSlopes.includes(slope)) {
-          next.roof = { type, slope };
+          next.roof = { ...next.roof, type, slope };
         }
       }
     }
     next = { ...next, openings: keepOpenings(next) };
-    set({ config: reflowOpenings(next, tenant.catalog) });
+    set({ config: settle(next, tenant.catalog) });
   },
 
   selectOpening(id) {

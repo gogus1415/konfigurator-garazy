@@ -22,11 +22,15 @@ Zakładka **Katalog** – JSON sprawdzany przed zapisem (błędy z dokładną ś
 
 - `dimensions` – zakresy szerokości/długości/wysokości i krok.
 - `colors` – kolory (`id`, `name.pl`, `name.de`, `code` RAL, `hex`, `finish`: `solid` / `galvanized` / `wood` + `grainHex` dla drewna).
-- `openings` – modele bram/drzwi/okien z dostępnymi rozmiarami.
+- `openings` – modele bram/drzwi/okien z dostępnymi rozmiarami. Rozmiar bramy to **światło wjazdu**: w konfiguratorze jest podpisany na bramie „Wjazd 3,00 × 2,00 m”, więc wpisuj wymiar w świetle, nie zewnętrzny.
+- `claddings` – blachy; `profile`: `trapezoid`, `softline`, `tile`, `seam` (rąbek), `sandwich` (płyta ścienna), `ribs` (płyta dachowa).
+- `frameProfiles` – przekroje konstrukcji do wyboru, pierwszy jest domyślny (pusta lista ukrywa wybór).
 - `addons` – dodatki; `rules` – reguły (np. minimalna wysokość ściany dla bramy segmentowej).
 - `presets` – gotowe modele w kroku „Model” (`id`, `product`: `garage` / `carport` / `kennel` / `shelter`, `name`, `description`, pełna `config`). Każdy model musi przechodzić walidację katalogu – inaczej zapis jest odrzucany z nazwą modelu.
 - `roof.types` – `gable`, `mono`, `flat` (dach płaski z attyką, `flatPitchDeg`, `parapet`).
-- `annex.width` – zakres szerokości wiaty bocznej przy garażu (bez tego pola opcja jest ukryta).
+- `roof.pitches` – kąty dachu do wyboru (`gable`, `mono`; puste = tylko kąt dobrany automatycznie), `maxPitchRise` – najwyższa kalenica ponad ścianą w metrach, `frontOverhangs` – wysunięcia dachu z przodu w metrach.
+- `annex` – wiaty przy garażu: `width` (zakres szerokości) i `maxCount` (ile wiat naraz, do 4); bez tego pola opcja jest ukryta.
+- `recess.size` – zakres wymiarów wnęk w narożnikach; bez tego pola opcja jest ukryta.
 - `texts` – zgoda RODO, informacja o pozwoleniu, podziękowanie (PL/DE).
 - `priceRange.enabled` – czy klient widzi orientacyjne widełki ceny.
 
@@ -34,7 +38,7 @@ Usunięcie opcji używanej w domyślnej konfiguracji zostanie zablokowane z wyja
 
 ## 4. Cennik (2 min)
 
-Zakładka **Cennik**: ceny za m² ścian i dachu wg blachy, dopłaty za wykończenie, konstrukcja za m², bramy/drzwi/okna za sztukę (`openings` wg `id` modelu), lamele za m² (`slatsPerM2`), słup wolnostojący (`postEach`), konstrukcja wiaty bocznej za m² (`annexFramePerM2`), attyka za mb (`parapetPerMetre`), dodatki, narzut, transport (`basePostalCode` siedziby, km gratis, zł/km, w dwie strony), zaokrąglenie. Cennik nigdy nie trafia do przeglądarki klienta.
+Zakładka **Cennik**: ceny za m² ścian i dachu wg blachy, dopłaty za wykończenie, konstrukcja za m², bramy/drzwi/okna za sztukę (`openings` wg `id` modelu), lamele za m² (`slatsPerM2`), słup wolnostojący (`postEach`), konstrukcja wiaty za m² (`annexFramePerM2`), dopłata za przekrój profili za m² (`frameProfilePerM2` wg `id`), wnęka za sztukę (`recessEach`), attyka za mb (`parapetPerMetre`), dodatki, narzut, transport (`basePostalCode` siedziby, km gratis, zł/km, w dwie strony), zaokrąglenie. Cennik nigdy nie trafia do przeglądarki klienta.
 
 ## 5. Konto producenta (1 min)
 

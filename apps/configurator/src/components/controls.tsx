@@ -188,6 +188,48 @@ export function Segmented<T extends string>({
   );
 }
 
+/** Row of wrapping buttons: one choice (radio) or several (toggle). */
+export function Choices<T extends string | number>({
+  selected,
+  options,
+  onSelect,
+  label,
+  multiple = false,
+  testId,
+}: {
+  selected: T[];
+  options: { value: T; label: string; disabled?: boolean }[];
+  onSelect: (v: T) => void;
+  label: string;
+  multiple?: boolean;
+  testId?: string;
+}) {
+  return (
+    <div
+      className="choices"
+      role={multiple ? 'group' : 'radiogroup'}
+      aria-label={label}
+      data-testid={testId}
+    >
+      {options.map((o) => {
+        const on = selected.includes(o.value);
+        return (
+          <button
+            key={o.value}
+            type="button"
+            className="num"
+            {...(multiple ? { 'aria-pressed': on } : { role: 'radio', 'aria-checked': on })}
+            disabled={o.disabled}
+            onClick={() => onSelect(o.value)}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function OptionCard({
   selected,
   onSelect,

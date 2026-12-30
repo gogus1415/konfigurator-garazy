@@ -2,14 +2,17 @@ import { AlertCircle } from 'lucide-react';
 import { useStore, useTenant } from '../../state/store';
 import { useT } from '../../lib/i18n';
 import { useIssues } from '../../lib/hooks';
-import { ICON } from '../controls';
+import { Choices, ICON } from '../controls';
 
 export function AddonsStep() {
   const tenant = useTenant();
   const addons = useStore((s) => s.config.addons);
   const toggleAddon = useStore((s) => s.toggleAddon);
+  const frameProfile = useStore((s) => s.config.frameProfile);
+  const setFrameProfile = useStore((s) => s.setFrameProfile);
   const { t, loc } = useT();
-  const issues = useIssues().filter((i) => i.code.startsWith('rule.addonRequiresGate'));
+  const profiles = tenant.catalog.frameProfiles;
+  const issues = useIssues().filter((i) => i.code.startsWith('rule.addon'));
   return (
     <>
       <h2 className="step-title">{t('step.addons')}</h2>
@@ -33,6 +36,18 @@ export function AddonsStep() {
           </label>
         ))}
       </div>
+      {profiles.length > 1 && (
+        <section className="section">
+          <h3 className="section-title">{t('frame.title')}</h3>
+          <Choices
+            label={t('frame.title')}
+            selected={[frameProfile ?? profiles[0]!.id]}
+            options={profiles.map((p) => ({ value: p.id, label: loc(p.name) }))}
+            onSelect={setFrameProfile}
+            testId="frame-profiles"
+          />
+        </section>
+      )}
       {issues.map((i) => (
         <div key={i.code} className="notice notice--error" role="alert">
           <AlertCircle {...ICON} aria-hidden />

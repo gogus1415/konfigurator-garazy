@@ -2,6 +2,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import { DoorClosed, DoorOpen, Image as ImageIcon, Ruler, ScanLine } from 'lucide-react';
+import { planBounds } from '@garage/shared';
 import { useStore, useTenant, type CameraPreset } from '../state/store';
 import { useT } from '../lib/i18n';
 import { CameraRig } from './CameraRig';
@@ -45,8 +46,8 @@ function RegisterRenderer() {
 
 function Sun() {
   const config = useStore((s) => s.config);
-  const extra = config.annex ? config.annex.width * 2 : 0;
-  const r = Math.max(config.width + extra, config.length) / 2 + 4;
+  const b = planBounds(config);
+  const r = Math.max(-b.minX, b.maxX, -b.minZ, b.maxZ) + 4;
   return (
     <directionalLight
       position={[6, 11, 8]}

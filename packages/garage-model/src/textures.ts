@@ -15,7 +15,7 @@ import {
  * Surfaces carry UVs in metres; each texture sets `repeat` = 1 / period.
  */
 
-export type Profile = 'trapezoid' | 'softline' | 'tile' | 'flat';
+export type Profile = 'trapezoid' | 'softline' | 'tile' | 'seam' | 'sandwich' | 'ribs' | 'flat';
 export type Orientation = 'horizontal' | 'vertical';
 
 /** Profile period in metres. */
@@ -23,6 +23,9 @@ export const PROFILE_PERIOD: Record<Profile, { u: number; v: number }> = {
   trapezoid: { u: 0.137, v: 0.137 },
   softline: { u: 0.25, v: 0.25 },
   tile: { u: 0.18, v: 0.35 },
+  seam: { u: 0.5, v: 0.5 },
+  sandwich: { u: 1, v: 1 },
+  ribs: { u: 0.333, v: 0.333 },
   flat: { u: 1, v: 1 },
 };
 
@@ -47,6 +50,40 @@ function softlineHeight(p: number): number {
   const micro = 0.04 * Math.sin(p * Math.PI * 2 * 6);
   return Math.min(1, groove) * 0.9 + micro;
 }
+
+/** Standing seam: flat tray with one narrow upright fold. */
+function seamHeight(p: number): number {
+  return smoothstep(0.94, 0.96, p) - smoothstep(0.98, 1, p);
+}
+
+/** Insulated wall panel: fine lines and a joint every metre. */
+function sandwichHeight(p: number): number {
+  const joint = 1 - smoothstep(0.965, 0.975, p) + smoothstep(0.985, 0.995, p);
+  const line = (p * 10) % 1;
+  return joint * 0.85 + 0.15 * (smoothstep(0, 0.12, line) - smoothstep(0.88, 1, line));
+}
+
+/** Insulated roof panel: wide flats between high trapezoidal ribs. */
+function ribsHeight(p: number): number {
+  return smoothstep(0.74, 0.82, p) - smoothstep(0.92, 1, p);
+}
+
+const HEIGHT_1D = {
+  trapezoid: trapezoidHeight,
+  softline: softlineHeight,
+  seam: seamHeight,
+  sandwich: sandwichHeight,
+  ribs: ribsHeight,
+} as const;
+
+const STRENGTH: Record<Exclude<Profile, 'flat'>, number> = {
+  trapezoid: 6,
+  softline: 3.5,
+  tile: 5,
+  seam: 2.4,
+  sandwich: 1.6,
+  ribs: 6,
+};
 
 /** Roof tile sheet: cosine wave across, stepped course along the slope. */
 function tileHeight(pu: number, pv: number): number {
@@ -92,12 +129,12 @@ export function profileNormalMap(profile: Profile, orientation: Orientation): Da
   const key = `normal:${profile}:${orientation}`;
   const W = 128;
   const H = 128;
-  const strength = profile === 'trapezoid' ? 6 : profile === 'tile' ? 5 : 3.5;
+  const strength = STRENGTH[profile];
 
   const height = (u: number, v: number): number => {
     if (profile === 'tile') return tileHeight(u, v);
     const p = orientation === 'horizontal' ? v : u;
-    return profile === 'trapezoid' ? trapezoidHeight(p) : softlineHeight(p);
+    return HEIGHT_1D[profile](p);
   };
 
   // For 1-D profiles the texture is constant along one axis; repeat only the other.

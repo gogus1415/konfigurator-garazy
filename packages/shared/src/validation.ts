@@ -1,4 +1,13 @@
-import { annexClearance, garageMetrics, minWallTop, wallLength } from './geometry.js';
+import {
+  annexClearance,
+  annexesOf,
+  garageMetrics,
+  minWallTop,
+  recessesOf,
+  recessLimits,
+  wallLength,
+  wallSegments,
+} from './geometry.js';
 import { formatNumber, loc, t, type MessageKey } from './i18n.js';
 import type { Catalog, GarageConfig, Lang, Opening, Wall } from './schemas.js';
 
@@ -93,6 +102,8 @@ export function validateConfig(config: GarageConfig, catalog: Catalog, lang: Lan
   if (config.openingColor) known(catalog.colors, config.openingColor, 'unknown.openingColor');
   if (config.slatColor) known(catalog.colors, config.slatColor, 'unknown.slatColor');
   for (const a of config.addons) known(catalog.addons, a, 'unknown.addon');
+  if (config.frameProfile)
+    known(catalog.frameProfiles, config.frameProfile, 'unknown.frameProfile');
 
   const gates = config.openings.filter((o) => o.type === 'gate');
   if (gates.length > lim.maxGates) {
@@ -117,15 +128,21 @@ export function validateConfig(config: GarageConfig, catalog: Catalog, lang: Lan
       continue;
     }
     const len = wallLength(config, o.wall);
-    const usable = len - 2 * lim.cornerGap;
-    if (o.width > usable + EPS) {
+    const pieces = wallSegments(config, o.wall);
+    if (pieces.every((g) => o.width > g.s1 - g.s0 - 2 * lim.cornerGap + EPS)) {
       issues.push({
         code: 'opening.tooWide',
         severity: 'error',
         message: t(lang, 'issue.openingTooWide', { opening: label, wall: wallName }),
         openingId: o.id,
       });
-    } else if (Math.abs(o.x) + o.width / 2 > len / 2 - lim.cornerGap + EPS) {
+    } else if (
+      !pieces.some(
+        (g) =>
+          o.x - o.width / 2 >= g.s0 + lim.cornerGap - EPS &&
+          o.x + o.width / 2 <= g.s1 - lim.cornerGap + EPS,
+      )
+    ) {
       issues.push({
         code: 'opening.corner',
         severity: 'error',
@@ -209,23 +226,41 @@ export function validateConfig(config: GarageConfig, catalog: Catalog, lang: Lan
       });
   }
 
-  if (config.annex) {
-    const r = catalog.annex?.width ?? { min: 1, max: 6 };
-    if (config.annex.width < r.min - EPS || config.annex.width > r.max + EPS)
+  for (const recess of recessesOf(config)) {
+    const min = catalog.recess?.size.min ?? 0.5;
+    const max = recessLimits(config, recess.corner);
+    if (
+      recess.width < min - EPS ||
+      recess.depth < min - EPS ||
+      recess.width > max.width + EPS ||
+      recess.depth > max.depth + EPS
+    )
       issues.push({
-        code: 'range.annex',
+        code: `recess.${recess.corner}`,
+        severity: 'error',
+        message: t(lang, 'issue.recess', {
+          corner: t(lang, `corner.${recess.corner}`).toLowerCase(),
+        }),
+      });
+  }
+
+  for (const annex of annexesOf(config)) {
+    const r = catalog.annex?.width ?? { min: 1, max: 6 };
+    if (annex.width < r.min - EPS || annex.width > r.max + EPS)
+      issues.push({
+        code: `range.annex.${annex.side}`,
         severity: 'error',
         message: t(lang, 'issue.annexRange', {
           min: formatNumber(lang, r.min),
           max: formatNumber(lang, r.max),
         }),
       });
-    if (config.house === config.annex.side)
+    if (config.house === annex.side)
       issues.push({ code: 'annex.house', severity: 'error', message: t(lang, 'issue.annexHouse') });
-    const clearance = annexClearance(config, catalog.roof);
+    const clearance = annexClearance(config, catalog.roof, annex);
     if (clearance !== null && clearance < 1.8 - EPS)
       issues.push({
-        code: 'annex.low',
+        code: `annex.low.${annex.side}`,
         severity: clearance < 1.2 ? 'error' : 'warning',
         message: t(lang, 'issue.annexLow', { value: formatNumber(lang, clearance) }),
       });
@@ -259,6 +294,21 @@ export function validateConfig(config: GarageConfig, catalog: Catalog, lang: Lan
             message: loc(rule.message, lang),
           });
         }
+        break;
+      }
+      case 'addonExcludedByCladding': {
+        const addon = catalog.addons.find((a) => a.kind === rule.addonKind);
+        if (
+          addon &&
+          config.addons.includes(addon.id) &&
+          (rule.claddings.includes(config.roofCladding) ||
+            rule.claddings.includes(config.wallCladding))
+        )
+          issues.push({
+            code: `rule.addonExcluded.${rule.addonKind}`,
+            severity: rule.severity,
+            message: loc(rule.message, lang),
+          });
         break;
       }
       case 'areaNotice': {

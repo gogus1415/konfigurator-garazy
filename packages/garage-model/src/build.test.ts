@@ -489,3 +489,79 @@ describe('open structures', () => {
     }
   });
 });
+
+describe('recesses, canopies and front overhang', () => {
+  const plain: GarageConfig = {
+    ...base,
+    width: 6,
+    length: 7,
+    height: 2.5,
+    openings: [],
+    addons: [],
+  };
+
+  it('steps both walls back at the recess and puts a post under the roof corner', () => {
+    const c: GarageConfig = {
+      ...plain,
+      recesses: [{ corner: 'frontRight', width: 2, depth: 1.5 }],
+      openings: [
+        { id: 'd', type: 'door', model: 'drzwi', wall: 'front', x: 2, width: 0.9, height: 1.9 },
+      ],
+    };
+    const { root, openings } = buildGarage(c, catalog);
+    const panels = meshes(root, 'wall:front').map((m) => bounds([m]));
+    const back = panels.find((b) => b.min.x > 0.9)!;
+    expect(back.max.x).toBeCloseTo(3);
+    expect(back.max.z).toBeCloseTo(2);
+    const side = meshes(root, 'wall:right').map((m) => bounds([m]));
+    expect(side.some((b) => Math.abs(b.max.x - 1) < 1e-6 && Math.abs(b.max.z - 3.5) < 1e-6)).toBe(
+      true,
+    );
+    const post = bounds(meshes(root, 'post'));
+    expect(post.max.x).toBeCloseTo(3);
+    expect(post.max.z).toBeCloseTo(3.5);
+    expect(openings.get('d')!.position.z).toBeCloseTo(2);
+    // The roof stays whole.
+    const roof = bounds(meshes(root, 'roof-sheet'));
+    const whole = bounds(meshes(buildGarage(plain, catalog).root, 'roof-sheet'));
+    expect(roof.equals(whole)).toBe(true);
+  });
+
+  it('extends the roof over the entrance', () => {
+    const c: GarageConfig = { ...plain, roof: { ...plain.roof, frontOverhang: 1 } };
+    const roof = bounds(meshes(buildGarage(c, catalog).root, 'roof-sheet'));
+    expect(roof.max.z).toBeCloseTo(3.5 + 1 + MODEL.gableOverhang);
+    expect(roof.min.z).toBeCloseTo(-3.5 - MODEL.gableOverhang);
+  });
+
+  it('carries canopies on three sides on their own posts', () => {
+    const open = { front: 'open', back: 'open', outer: 'open' } as const;
+    for (const type of ['gable', 'mono', 'flat'] as const) {
+      const c: GarageConfig = {
+        ...plain,
+        roof: { type, slope: 'back' },
+        annex: { side: 'left', width: 2, ...open },
+        moreAnnexes: [
+          { side: 'front', width: 3, ...open, outer: 'slats' },
+          { side: 'back', width: 1.5, ...open, front: 'clad' },
+        ],
+      };
+      const { root } = buildGarage(c, catalog);
+      const posts = bounds(meshes(root, 'post'));
+      expect(posts.min.x).toBeCloseTo(-5);
+      expect(posts.max.z).toBeCloseTo(6.5);
+      expect(posts.min.z).toBeCloseTo(-5);
+      root.traverse((o) => {
+        const pos = (o as Mesh).geometry?.getAttribute('position');
+        if (pos) for (const v of pos.array) expect(Number.isFinite(v)).toBe(true);
+      });
+    }
+  });
+
+  it('uses the chosen steel section', () => {
+    const size = (id: string) =>
+      bounds(meshes(buildGarage({ ...plain, frameProfile: id }, catalog).root, 'steel-frame')).max
+        .x;
+    expect(size('40x60')).not.toBeCloseTo(size('30x30'), 3);
+  });
+});

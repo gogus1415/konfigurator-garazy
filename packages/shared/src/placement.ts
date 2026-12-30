@@ -1,4 +1,4 @@
-import { wallLength } from './geometry.js';
+import { wallLength, wallSegments } from './geometry.js';
 import type { Catalog, GarageConfig, Opening, Wall } from './schemas.js';
 
 export interface PlacementQuery {
@@ -26,11 +26,10 @@ export function freeIntervals(
   q: PlacementQuery,
 ): Interval[] {
   const { cornerGap, openingGap } = catalog.openingLimits;
-  const half = wallLength(config, q.wall) / 2;
-  const lo = -half + cornerGap + q.width / 2;
-  const hi = half - cornerGap - q.width / 2;
-  if (lo > hi + 1e-9) return [];
-  let free: Interval[] = [[lo, hi]];
+  // Each straight piece of the wall on its own: nothing spans the corner of a recess.
+  let free: Interval[] = wallSegments(config, q.wall)
+    .map((g): Interval => [g.s0 + cornerGap + q.width / 2, g.s1 - cornerGap - q.width / 2])
+    .filter(([lo, hi]) => lo <= hi + 1e-9);
   for (const other of config.openings) {
     if (other.wall !== q.wall || other.id === q.ignoreId) continue;
     const s = sillOf(catalog, other);

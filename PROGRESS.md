@@ -1,6 +1,6 @@
 # Postęp prac
 
-Ostatnia aktualizacja: 2026-12-29
+Ostatnia aktualizacja: 2026-12-30
 
 ## Stan kamieni milowych
 
@@ -18,6 +18,7 @@ Ostatnia aktualizacja: 2026-12-29
 | Logo i oferty PDF       | gotowe                        | Panel → Firma: logo, kolor, dane firmy, domyślne ustawienia ofert, szybkie pozycje. Panel → Oferty: oferta z zapytania albo od zera, ręczne pozycje, rabat lub cena końcowa, VAT, zaliczka, strony włączane per oferta (zdjęcia 3D, rysunek z wymiarami, specyfikacja, zdjęcie działki, podpis), PDF PL/DE, kroki szkic → gotowa → wysłana → zamówienie z historią. Opis: `docs/OFERTY.md`.                                                                                                                                                                                                                           |
 | Strona główna panelu    | gotowe                        | Panel → Start (pierwszy ekran po zalogowaniu): liczba zapytań, ofert i zamówień oraz wartość zamówień z porównaniem do poprzedniego okresu, wykres tygodniowy lub miesięczny (4 tygodnie, 12 tygodni, 12 miesięcy) z tabelą, zapytania i oferty według statusu z przejściem do listy. Lista zapytań jest pod `#/inquiries`. Konto demo ma przykładową historię z prawie dwóch lat (56 zapytań, 38 zamówień).                                                                                                                                                                                                          |
 | Baza klientów           | gotowe                        | Panel → Klienci: klienci dodają się sami z zapytań i ofert (także wcześniejszych), wyszukiwarka, karta z zamówieniami, ofertami, zapytaniami i notatką, nowa oferta z danymi klienta, eksport i usunięcie danych (RODO). Opis: `docs/OFERTY.md`.                                                                                                                                                                                                                                                                                                                                                                      |
+| Rozbudowa opcji         | gotowe                        | Po porównaniu z dwoma konfiguratorami z rynku: blacha na rąbek i płyta warstwowa (ściany i dach), 8 nowych kolorów, wnęki w narożnikach, wiaty na maks. 3 ścianach, wysunięcie dachu z przodu, wybór kąta dachu, ściany do 4 m z wyższymi bramami, przekrój profili. Wymiary i światło wjazdu widoczne od razu, nazwy wszystkich kroków, telefon z panelu i przycisk „Zadzwoń”. Dwa nowe modele. Migracja 0006 dopisuje opcje do katalogu i cennika `demo`, nic nie usuwając.                                                                                                                                         |
 
 ## Pomiary wydajności
 
@@ -25,6 +26,7 @@ Ostatnia aktualizacja: 2026-12-29
 | ---------- | ----------------------------------------------------------- | --------------------- |
 | 2026-12-20 | Bundle konfiguratora (JS, gzip)                             | 353 KB (cel < 600 KB) |
 | 2026-12-21 | Bundle konfiguratora po dodaniu typów (JS, gzip)            | 351 KB (cel < 600 KB) |
+| 2026-12-30 | Bundle konfiguratora po rozbudowie opcji (JS, gzip)         | 376 KB (cel < 600 KB) |
 | 2026-12-28 | Model GLB domyślnego garażu (Scene Viewer)                  | 242 KB                |
 | 2026-12-20 | CSS gzip                                                    | 4,5 KB                |
 | 2026-12-20 | Tekstury do pobrania                                        | 0 KB (proceduralne)   |
@@ -56,6 +58,8 @@ Statyczne demo (bez API, zapytania zapisywane w przeglądarce): https://gogus141
 
 ## Czeka na Dawida
 
+- **Telefon do klientów**: panel → Firma → „Telefon w konfiguratorze”. Bez numeru przycisk „Zadzwoń” jest ukryty.
+- **Ceny nowych opcji** (rąbek, płyta warstwowa, wnęka, profile) w cenniku `demo` są przykładowe.
 - **Logo i dane firmy** dla Stalgar – demo: panel → Firma (na nowym wdrożeniu są puste; konto demo ma własne, przykładowe dane).
 - **Konto demo dla klientów**: panel admina → Producenci → Stalgar – demo → Konta → Dodaj konto z zaznaczonym „Konto demo” (`docs/NOWY-KLIENT.md`).
 - **DNS i certyfikat dla `www`**: rekord A `www` w panelu VPSDime, potem rozszerzenie certyfikatu (`docs/WDROZENIE.md`, krok 5).

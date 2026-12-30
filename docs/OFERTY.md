@@ -6,6 +6,8 @@ Logo (PNG, JPG, WebP, SVG), kolor firmowy, dane firmy, a także to, od czego zac
 
 Logo i kolor widać też w konfiguratorze dla klientów (zmiana pojawia się w ciągu minuty).
 
+**Telefon w konfiguratorze** (w tej samej zakładce): wpisany numer pokazuje klientowi przycisk „Zadzwoń” w nagłówku przez cały czas konfigurowania oraz w podsumowaniu i po wysłaniu zapytania, razem z godzinami, jeśli je podasz. Puste pole ukrywa przycisk. To osobny numer od telefonu na dokumentach.
+
 ## Oferta
 
 1. Z zapytania: przycisk **Przygotuj ofertę**. Dane klienta, garaż, transport i cena z wyceny wewnętrznej są już wpisane.

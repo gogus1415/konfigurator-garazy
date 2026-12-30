@@ -1,5 +1,12 @@
-import { garageMetrics } from './geometry.js';
-import { formatNumber, loc, t } from './i18n.js';
+import {
+  annexEnds,
+  annexesOf,
+  frontOverhangOf,
+  garageMetrics,
+  planBounds,
+  recessesOf,
+} from './geometry.js';
+import { formatNumber, loc, t, type MessageKey } from './i18n.js';
 import type { Catalog, GarageConfig, Lang } from './schemas.js';
 import { openingLabel } from './validation.js';
 
@@ -36,19 +43,33 @@ export function describeConfig(config: GarageConfig, catalog: Catalog, lang: Lan
   const setup: string[] = [];
   if (config.house)
     setup.push(t(lang, 'house.summary', { wall: t(lang, `wall.${config.house}`).toLowerCase() }));
-  if (config.annex) {
-    const a = config.annex;
+  for (const a of annexesOf(config)) {
+    const outer: MessageKey =
+      a.side === 'front' ? 'annex.front' : a.side === 'back' ? 'annex.back' : 'annex.outer';
     setup.push(
       `${t(lang, 'annex.summary', {
-        side: t(lang, `annex.${a.side}`).toLowerCase(),
+        side: t(lang, `annex.at.${a.side}`).toLowerCase(),
         width: f(a.width),
       })} (${[
-        `${t(lang, 'annex.front').toLowerCase()}: ${t(lang, `infill.${a.front}`).toLowerCase()}`,
-        `${t(lang, 'annex.back').toLowerCase()}: ${t(lang, `infill.${a.back}`).toLowerCase()}`,
-        `${t(lang, 'annex.outer').toLowerCase()}: ${t(lang, `infill.${a.outer}`).toLowerCase()}`,
+        ...annexEnds(a).map(
+          ([end, infill]) =>
+            `${t(lang, `annex.${end}`).toLowerCase()}: ${t(lang, `infill.${infill}`).toLowerCase()}`,
+        ),
+        `${t(lang, outer).toLowerCase()}: ${t(lang, `infill.${a.outer}`).toLowerCase()}`,
       ].join(', ')})`,
     );
   }
+  for (const r of recessesOf(config))
+    setup.push(
+      t(lang, 'recess.summary', {
+        corner: t(lang, `corner.${r.corner}`).toLowerCase(),
+        width: f(r.width),
+        depth: f(r.depth),
+      }),
+    );
+  const overhang = frontOverhangOf(config);
+  const profile =
+    catalog.frameProfiles.find((p) => p.id === config.frameProfile) ?? catalog.frameProfiles[0];
 
   const openings = config.openings.map((o) => {
     const model = catalog.openings.find((x) => x.id === o.model);
@@ -85,7 +106,10 @@ export function describeConfig(config: GarageConfig, catalog: Catalog, lang: Lan
       key: 'roof',
       label: t(lang, 'summary.roof'),
       value: `${roofType}, ${f(m.roofPitchDeg, 1)}°`,
-      items: [name(catalog.claddings, config.roofCladding)],
+      items: [
+        name(catalog.claddings, config.roofCladding),
+        ...(overhang ? [`${t(lang, 'roof.frontOverhang')}: ${f(overhang)} m`] : []),
+      ],
     },
     {
       key: 'walls',
@@ -108,6 +132,9 @@ export function describeConfig(config: GarageConfig, catalog: Catalog, lang: Lan
           : []),
       ],
     },
+    ...(profile
+      ? [{ key: 'frame', label: t(lang, 'summary.frame'), value: loc(profile.name, lang) }]
+      : []),
     {
       key: 'openings',
       label: t(lang, 'summary.openings'),
@@ -127,6 +154,8 @@ export function describeConfig(config: GarageConfig, catalog: Catalog, lang: Lan
 /** One-line description, e.g. "3,50 × 5,50 m · 19,25 m²". */
 export function shortDescription(config: GarageConfig, lang: Lang): string {
   const f = (v: number) => formatNumber(lang, v);
-  const w = config.width + (config.annex?.width ?? 0);
-  return `${f(w)} × ${f(config.length)} m · ${f(w * config.length)} m²`;
+  const b = planBounds(config);
+  const w = b.maxX - b.minX;
+  const l = b.maxZ - b.minZ;
+  return `${f(w)} × ${f(l)} m · ${f(w * l)} m²`;
 }

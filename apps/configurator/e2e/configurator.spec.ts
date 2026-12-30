@@ -72,7 +72,7 @@ test('switches language to German', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Modell wählen' })).toBeVisible();
   await page.getByTestId('tab-dimensions').click();
   await expect(page.getByRole('heading', { name: 'Maße' })).toBeVisible();
-  await expect(page.getByText('Breite')).toBeVisible();
+  await expect(page.getByText('Breite', { exact: true })).toBeVisible();
 });
 
 test('sends an inquiry and shows the thank-you screen', async ({ page }) => {
@@ -189,14 +189,64 @@ test('builds a kennel and a garage with a side canopy', async ({ page }) => {
   await page.getByRole('radio', { name: 'Garaż', exact: true }).click();
   await page.getByTestId('preset-klasyczny').click();
   await page.getByTestId('tab-dimensions').click();
-  await page
-    .getByRole('radiogroup', { name: 'Wiata przy garażu' })
-    .getByRole('radio', { name: 'Z lewej' })
-    .click();
-  await expect(page.getByText(/Prześwit pod wiatą: \d/)).toBeVisible();
+  const canopies = page.getByTestId('annex-sides');
+  await canopies.getByRole('button', { name: 'Z lewej' }).click();
+  await canopies.getByRole('button', { name: 'Z przodu' }).click();
+  await expect(page.getByText(/Prześwit pod wiatą: \d/)).toHaveCount(2);
   await page.getByTestId('tab-summary').click();
   await expect(page.getByTestId('spec')).toContainText('wiata');
   expect(errors).toEqual([]);
+});
+
+test('recess, pitch, overhang, section and new sheets reach the summary and the link', async ({
+  page,
+}) => {
+  const errors = await ready(page);
+  await page.getByTestId('preset-ocieplany-wneka').click();
+  await page.getByTestId('tab-dimensions').click();
+  const corners = page.getByTestId('recess-corners');
+  await expect(corners.getByRole('button', { name: 'Przód, prawy' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // The gate fills the other front corner: a clear message instead of a broken wall.
+  await corners.getByRole('button', { name: 'Przód, lewy' }).click();
+  await expect(page.getByText('Wnęka nie zmieści się obok bramy')).toBeVisible();
+  await page.getByTestId('tab-roof').click();
+  await page.getByTestId('roof-pitch').getByRole('radio', { name: '10°' }).click();
+  await page.getByTestId('roof-overhang').getByRole('radio', { name: '1,00 m' }).click();
+  await page.getByTestId('tab-walls').click();
+  await page.getByTestId('cladding-rabek').click();
+  await page.getByTestId('tab-addons').click();
+  await page.getByTestId('frame-profiles').getByRole('radio', { name: '40×60 mm' }).click();
+  await page.getByTestId('tab-summary').click();
+  const check = async () => {
+    const spec = page.getByTestId('spec');
+    await expect(spec).toContainText('wnęka: przód, prawy, 2,00 × 2,00 m');
+    await expect(spec).toContainText('10,0°');
+    await expect(spec).toContainText('Wysunięcie dachu z przodu: 1,00 m');
+    await expect(spec).toContainText('Blacha na rąbek');
+    await expect(spec).toContainText('40×60 mm');
+  };
+  await check();
+  await page.waitForTimeout(600);
+  await page.reload();
+  await page.getByTestId('tab-summary').click();
+  await check();
+  expect(errors).toEqual([]);
+});
+
+test('dimensions, step names and the call button are there from the start', async ({
+  page,
+}, info) => {
+  await ready(page);
+  await expect(page.getByTestId('gate-label')).toHaveText('Wjazd 3,00 × 2,00 m');
+  for (const name of ['Model', 'Wymiary', 'Dach', 'Ściany', 'Bramy', 'Dodatki', 'Zapytanie'])
+    await expect(page.locator('.step-tab__label', { hasText: name })).toBeInViewport({ ratio: 1 });
+  const call = page.getByTestId('call');
+  await expect(call).toHaveAttribute('href', 'tel:000000100');
+  await expect(call).toContainText(info.project.name === 'mobile' ? 'Zadzwoń' : '000 000 100');
+  expect((await call.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
 
 for (const [name, size] of Object.entries({

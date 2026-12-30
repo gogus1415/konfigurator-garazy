@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { langSchema } from './schemas.js';
+import { callPhoneSchema, langSchema } from './schemas.js';
 
 /* ------------------------------------------------------------------ */
 /* Company details and defaults for offers (per tenant)               */
@@ -50,6 +50,8 @@ export type QuoteItem = z.infer<typeof quoteItemSchema>;
 
 export const quoteSettingsSchema = z.object({
   company: companySchema.default(() => companySchema.parse({})),
+  /** Shown to customers in the configurator; an empty number hides the call button. */
+  contact: z.object({ phone: callPhoneSchema, hours: text(60) }).default({ phone: '', hours: '' }),
   /** Whether typed prices include VAT. */
   pricesInclVat: z.boolean().default(true),
   /** Percent; null = seller exempt from VAT. */

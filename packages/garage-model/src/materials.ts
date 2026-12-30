@@ -163,6 +163,7 @@ function applyFinish(m: MeshStandardMaterial, color: CatalogColor): void {
     default:
       m.color.set(color.hex);
       m.metalness = 0.35;
-      m.roughness = 0.5;
+      // Mat paint on dark sheets: a glossy black roof would mirror the sky and look grey.
+      m.roughness = m.color.r + m.color.g + m.color.b < 0.18 ? 0.8 : 0.5;
   }
 }

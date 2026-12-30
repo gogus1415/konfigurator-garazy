@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import { wallFrame } from '@garage/garage-model';
+import { setbackAt } from '@garage/shared';
 import { useStore } from '../state/store';
 
 /** Accent outline around the selected opening. */
@@ -26,7 +27,7 @@ export function Selection({ color }: { color: string }) {
     return g;
   }, [o, sill]);
   if (!o || !geo || step !== 'openings') return null;
-  const f = wallFrame(config, o.wall);
+  const f = wallFrame(config, o.wall, setbackAt(config, o.wall, o.x));
   return (
     <group position={f.position} rotation-y={f.rotationY}>
       <lineLoop geometry={geo} position-z={0.06}>

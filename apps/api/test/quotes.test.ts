@@ -165,13 +165,22 @@ describe('company settings', () => {
       company: { name: 'Blachy Testowe', bankAccount: '00 1111' },
       vatRate: 8,
       depositPct: 10,
+      contact: { phone: '+48 000 000 200', hours: 'pn.–pt. 8–16' },
     });
+    const empty = await ctx.app.inject('/api/public/tenants/demo');
+    expect(empty.json<{ contact: { phone: string } }>().contact.phone).toBe('');
     const r = await call('PUT', '/settings', shop, { accent: '#1d5fa8', logo: url, quote });
     expect(r.statusCode).toBe(200);
     const pubRes = await ctx.app.inject('/api/public/tenants/demo');
     const body = pubRes.json<{ theme: { logo: { url: string }; accent: string } }>();
     expect(body.theme.logo.url).toBe(url);
     expect(body.theme.accent).toBe('#1D5FA8');
+    // The number for customers is public; it feeds the call button.
+    expect(pubRes.json<{ contact: unknown }>().contact).toEqual(quote.contact);
+    const bad = { ...quote, contact: { phone: 'javascript:alert(1)', hours: '' } };
+    expect(
+      (await call('PUT', '/settings', shop, { accent: '#1D5FA8', quote: bad })).statusCode,
+    ).toBe(400);
     // Company settings (bank account, terms) are not part of the public data.
     expect(pubRes.body).not.toContain('00 1111');
     // Leaving the logo out keeps it.

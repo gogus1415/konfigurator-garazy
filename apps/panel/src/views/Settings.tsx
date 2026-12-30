@@ -129,6 +129,49 @@ export function Settings({ demo }: { demo: boolean }) {
       </section>
 
       <section className="card">
+        <h2>Telefon w konfiguratorze</h2>
+        <p className="muted small">
+          {demo
+            ? 'Na koncie demo numer widzisz tylko w tym formularzu. U producenta pojawia się w konfiguratorze.'
+            : 'Klient widzi przycisk „Zadzwoń” przez cały czas konfigurowania. Puste pole ukrywa przycisk.'}
+        </p>
+        <div className="form-row">
+          <div className="field">
+            <label htmlFor="s-call">Numer do klientów</label>
+            <input
+              id="s-call"
+              type="tel"
+              value={s.quote.contact.phone}
+              placeholder="np. +48 000 000 000"
+              maxLength={32}
+              onChange={(e) => quote({ contact: { ...s.quote.contact, phone: e.target.value } })}
+            />
+            {!s.quote.contact.phone && s.quote.company.phone && (
+              <button
+                type="button"
+                className="btn btn--small"
+                onClick={() =>
+                  quote({ contact: { ...s.quote.contact, phone: s.quote.company.phone } })
+                }
+              >
+                Wstaw {s.quote.company.phone}
+              </button>
+            )}
+          </div>
+          <div className="field">
+            <label htmlFor="s-hours">Godziny (opcjonalnie)</label>
+            <input
+              id="s-hours"
+              value={s.quote.contact.hours}
+              placeholder="np. pn.–pt. 8–16"
+              maxLength={60}
+              onChange={(e) => quote({ contact: { ...s.quote.contact, hours: e.target.value } })}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="card">
         <h2>Nowa oferta zaczyna się od</h2>
         <p className="muted small">W każdej ofercie możesz to zmienić.</p>
         <div className="form-row">
