@@ -1,4 +1,11 @@
-import type { Cladding, GarageConfig, MonoSlope, RoofType } from '@garage/shared';
+import {
+  annexesOf,
+  recessesOf,
+  type Cladding,
+  type GarageConfig,
+  type MonoSlope,
+  type RoofType,
+} from '@garage/shared';
 
 const common = {
   className: 'diagram',
@@ -64,10 +71,14 @@ export function CladdingDiagram({ cladding }: { cladding: Cladding }) {
       lines.push(d);
     }
   } else if (cladding.orientation === 'horizontal') {
-    const step = cladding.profile === 'softline' ? 12 : 6;
+    const step = { softline: 12, sandwich: 19 }[cladding.profile as string] ?? 6;
     for (let y = 10 + step; y < 48; y += step) lines.push(`M22 ${y}h76`);
   } else {
-    for (let x = 28; x < 98; x += 7) lines.push(`M${x} 10v36`);
+    const step = { seam: 19, ribs: 15 }[cladding.profile as string] ?? 7;
+    for (let x = step === 7 ? 28 : 22 + step; x < 97; x += step) {
+      lines.push(`M${x} 10v36`);
+      if (step !== 7) lines.push(`M${x + 2.5} 10v36`);
+    }
   }
   return (
     <svg {...common}>
@@ -84,13 +95,17 @@ export function CladdingDiagram({ cladding }: { cladding: Cladding }) {
  * and the house wall. Used on preset cards, so it stays schematic.
  */
 export function ProductDiagram({ config }: { config: GarageConfig }) {
-  const annexW = config.annex?.width ?? 0;
-  const total = config.width + annexW;
+  const canopies = annexesOf(config);
+  const leftAnnex = canopies.find((a) => a.side === 'left');
+  const rightAnnex = canopies.find((a) => a.side === 'right');
+  const leftW = leftAnnex?.width ?? 0;
+  const rightW = rightAnnex?.width ?? 0;
+  const total = config.width + leftW + rightW;
   const s = Math.min(16, 76 / total);
   const ground = 52;
   const wallH = Math.min(30, config.height * 11);
   const left = 60 - (total * s) / 2;
-  const bodyX0 = left + (config.annex?.side === 'left' ? annexW * s : 0);
+  const bodyX0 = left + leftW * s;
   const bodyX1 = bodyX0 + config.width * s;
   const top = ground - wallH;
   const roof = config.roof;
@@ -108,8 +123,8 @@ export function ProductDiagram({ config }: { config: GarageConfig }) {
     }
     return top;
   };
-  const x0 = config.annex?.side === 'left' ? left : bodyX0;
-  const x1 = config.annex?.side === 'right' ? bodyX1 + annexW * s : bodyX1;
+  const x0 = left;
+  const x1 = bodyX1 + rightW * s;
   const roofPts = roof.type === 'gable' ? [x0, (bodyX0 + bodyX1) / 2, x1] : [x0, x1];
   const roofPath = `M${roofPts.map((x) => `${x - (x === x0 ? 3 : x === x1 ? -3 : 0)} ${yAt(x)}`).join('L')}`;
   const front = config.house === 'front' ? 'open' : config.walls.front;
@@ -134,13 +149,20 @@ export function ProductDiagram({ config }: { config: GarageConfig }) {
       for (let y = ground - 4; y > top + 2; y -= 4) lines.push(`M${bodyX0} ${y}H${bodyX1}`);
     }
   }
-  if (config.annex) {
-    const xo = config.annex.side === 'right' ? x1 - 1.5 : x0 + 1.5;
+  // A recess at the front: the edge where the wall steps back.
+  for (const r of recessesOf(config)) {
+    if (!r.corner.startsWith('front')) continue;
+    const x = r.corner === 'frontLeft' ? bodyX0 + r.width * s : bodyX1 - r.width * s;
+    lines.push(`M${x} ${ground}V${yAt(x)}`);
+  }
+  for (const annex of [leftAnnex, rightAnnex]) {
+    if (!annex) continue;
+    const xo = annex.side === 'right' ? x1 - 1.5 : x0 + 1.5;
     lines.push(`M${xo} ${ground}V${yAt(xo)}`);
-    if (config.annex.front === 'slats' || config.annex.front === 'clad') {
-      const a = config.annex.side === 'right' ? bodyX1 : xo;
-      const b = config.annex.side === 'right' ? xo : bodyX0;
-      const step = config.annex.front === 'slats' ? 4 : 0;
+    if (annex.front === 'slats' || annex.front === 'clad') {
+      const a = annex.side === 'right' ? bodyX1 : xo;
+      const b = annex.side === 'right' ? xo : bodyX0;
+      const step = annex.front === 'slats' ? 4 : 0;
       if (step) for (let y = ground - 4; y > yAt(xo) + 2; y -= step) lines.push(`M${a} ${y}H${b}`);
       else lines.push(`M${a} ${ground}V${yAt(a)}M${b} ${ground}V${yAt(b)}`);
     }

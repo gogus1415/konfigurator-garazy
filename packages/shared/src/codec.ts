@@ -1,4 +1,10 @@
-import { garageConfigSchema, type GarageConfig, type WallInfill } from './schemas.js';
+import {
+  CORNERS,
+  garageConfigSchema,
+  type Annex,
+  type GarageConfig,
+  type WallInfill,
+} from './schemas.js';
 
 /**
  * Compact, URL-safe encoding of a configuration. Lengths are stored in
@@ -33,8 +39,22 @@ function fromBase64Url(s: string): string {
   return new TextDecoder().decode(bytes);
 }
 
+const encodeAnnex = (a: Annex) => [
+  WALL_CODES[a.side],
+  cm(a.width),
+  INFILL_CODES[a.front] + INFILL_CODES[a.back] + INFILL_CODES[a.outer],
+];
+
+const decodeAnnex = (a: unknown[]) => ({
+  side: WALL_FROM[a[0] as string],
+  width: (a[1] as number) / 100,
+  front: infillAt(a[2], 0),
+  back: infillAt(a[2], 1),
+  outer: infillAt(a[2], 2),
+});
+
 export function encodeConfig(c: GarageConfig): string {
-  const payload = [
+  const payload: unknown[] = [
     cm(c.width),
     cm(c.length),
     cm(c.height),
@@ -57,17 +77,20 @@ export function encodeConfig(c: GarageConfig): string {
     // Fields added after the first release; older codes simply omit them.
     PRODUCT_CODES[c.product],
     (['front', 'back', 'left', 'right'] as const).map((w) => INFILL_CODES[c.walls[w]]).join(''),
-    c.annex
-      ? [
-          c.annex.side[0],
-          cm(c.annex.width),
-          INFILL_CODES[c.annex.front] + INFILL_CODES[c.annex.back] + INFILL_CODES[c.annex.outer],
-        ]
-      : 0,
+    c.annex ? encodeAnnex(c.annex) : 0,
     c.house ? WALL_CODES[c.house] : 0,
     c.openingColor ?? 0,
     c.slatColor ?? 0,
   ];
+  const extras = [
+    c.roof.pitch ?? 0,
+    cm(c.roof.frontOverhang ?? 0),
+    (c.recesses ?? []).map((r) => [CORNERS.indexOf(r.corner), cm(r.width), cm(r.depth)]),
+    (c.moreAnnexes ?? []).map(encodeAnnex),
+    c.frameProfile ?? 0,
+  ];
+  // Only when used, so links of simple garages stay short.
+  if (extras.some((e) => (Array.isArray(e) ? e.length : e))) payload.push(...extras);
   return '1' + toBase64Url(JSON.stringify(payload));
 }
 
@@ -93,18 +116,23 @@ function decodeExtras(p: unknown[]) {
       left: infillAt(walls, 2),
       right: infillAt(walls, 3),
     },
-    annex: Array.isArray(annex)
-      ? {
-          side: annex[0] === 'l' ? 'left' : 'right',
-          width: (annex[1] as number) / 100,
-          front: infillAt(annex[2], 0),
-          back: infillAt(annex[2], 1),
-          outer: infillAt(annex[2], 2),
-        }
-      : null,
+    annex: Array.isArray(annex) ? decodeAnnex(annex) : null,
     house: p[15] ? WALL_FROM[p[15] as string] : null,
     openingColor: p[16] ? p[16] : null,
     slatColor: p[17] ? p[17] : null,
+    ...(Array.isArray(p[20]) && p[20].length
+      ? {
+          recesses: (p[20] as number[][]).map((r) => ({
+            corner: CORNERS[r[0]!],
+            width: r[1]! / 100,
+            depth: r[2]! / 100,
+          })),
+        }
+      : {}),
+    ...(Array.isArray(p[21]) && p[21].length
+      ? { moreAnnexes: (p[21] as unknown[][]).map(decodeAnnex) }
+      : {}),
+    ...(p[22] ? { frameProfile: p[22] } : {}),
   };
 }
 
@@ -127,7 +155,12 @@ export function decodeConfig(code: string): GarageConfig | null {
       width: (p[0] as number) / 100,
       length: (p[1] as number) / 100,
       height: (p[2] as number) / 100,
-      roof: { type: ROOF_FROM[p[3] as string] ?? 'mono', slope: SLOPES[p[4] as string] },
+      roof: {
+        type: ROOF_FROM[p[3] as string] ?? 'mono',
+        slope: SLOPES[p[4] as string],
+        ...(p[18] ? { pitch: p[18] } : {}),
+        ...(p[19] ? { frontOverhang: (p[19] as number) / 100 } : {}),
+      },
       wallCladding: p[5],
       roofCladding: p[6],
       wallColor: p[7],

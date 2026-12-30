@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import demo from '@garage/shared/tenants/demo.json';
-import { publicTenantSchema, validateConfig } from '@garage/shared';
+import { annexesOf, publicTenantSchema, validateConfig } from '@garage/shared';
 import { useStore } from './store';
 
 const tenant = publicTenantSchema.parse(demo);
@@ -101,13 +101,54 @@ describe('configurator store', () => {
   it('adds a side canopy on the free side, within the catalog range', () => {
     const s = useStore.getState();
     s.setHouse('right');
-    s.setAnnex({});
+    s.setAnnex('left', {});
     expect(useStore.getState().config.annex?.side).toBe('left');
-    s.setAnnex({ width: 99 });
+    s.setAnnex('left', { width: 99 });
     expect(useStore.getState().config.annex?.width).toBe(5);
-    s.setAnnex({ side: 'right' });
+    s.setAnnex('right', {});
     expect(useStore.getState().config.house).toBeNull();
-    s.setAnnex(null);
-    expect(useStore.getState().config.annex).toBeNull();
+    s.setAnnex('left', null);
+    s.setAnnex('right', null);
+    expect(annexesOf(useStore.getState().config)).toEqual([]);
+  });
+
+  it('keeps at most as many canopies as the catalog allows', () => {
+    const s = useStore.getState();
+    for (const side of ['left', 'right', 'back', 'front'] as const) s.setAnnex(side, {});
+    expect(annexesOf(useStore.getState().config).map((a) => a.side)).toEqual([
+      'right',
+      'back',
+      'front',
+    ]);
+  });
+
+  it('shrinks recesses and pitch with the garage instead of leaving an impossible model', () => {
+    const s = useStore.getState();
+    s.applyPreset('ocieplany-wneka');
+    // The gate keeps its size and place: the recess grows only up to it.
+    s.setRecess('frontRight', { width: 4, depth: 4 });
+    expect(useStore.getState().config.recesses?.[0]).toMatchObject({ width: 2, depth: 4 });
+    for (const o of useStore.getState().config.openings) s.removeOpening(o.id);
+    s.setRecess('frontRight', { width: 4, depth: 4 });
+    expect(useStore.getState().config.recesses).toEqual([
+      { corner: 'frontRight', width: 4, depth: 4 },
+    ]);
+    s.setDimension('width', 3);
+    expect(useStore.getState().config.recesses?.[0]?.width).toBe(2);
+    s.setRoof({ type: 'gable', pitch: 30 });
+    s.setDimension('width', 12);
+    expect(useStore.getState().config.roof.pitch).toBe(20);
+    expect(
+      validateConfig(useStore.getState().config, tenant.catalog, 'pl').filter((i) =>
+        i.code.startsWith('recess'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('a wall that opens up takes its corner recess with it', () => {
+    const s = useStore.getState();
+    s.applyPreset('ocieplany-wneka');
+    s.setWallInfill('right', 'open');
+    expect(useStore.getState().config.recesses).toEqual([]);
   });
 });

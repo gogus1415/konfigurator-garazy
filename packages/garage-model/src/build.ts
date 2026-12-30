@@ -12,23 +12,34 @@ import {
   type Material,
 } from 'three';
 import {
-  annexOuterX,
+  annexEnds,
+  annexesOf,
+  annexOuterEdge,
+  annexPosts,
+  annexRect,
+  cornerWalls,
+  frontOverhangOf,
   minWallTop,
   parapetTop,
   postsAlong,
+  recessesOf,
   roofHeightAt,
   wallPoint,
   roofPitchDeg,
   roofRise,
+  setbackAt,
   wallLength,
+  wallSegments,
   wallTopAt,
   type Catalog,
   type CatalogColor,
+  type Annex,
   type Cladding,
   type GarageConfig,
   type Opening,
   type Wall,
   type WallInfill,
+  type WallSegment,
 } from '@garage/shared';
 import { beam, beamMatrix, box, flipped, quad, sharedUnitBox, type V3 } from './helpers.js';
 import { MaterialLibrary } from './materials.js';
@@ -106,9 +117,13 @@ function addonKinds(config: GarageConfig, catalog: Catalog): Set<string> {
 }
 
 /** Position and orientation of a wall's local frame (x along wall, +z outward). */
-export function wallFrame(config: GarageConfig, wall: Wall): { position: V3; rotationY: number } {
-  const hw = config.width / 2;
-  const hl = config.length / 2;
+export function wallFrame(
+  config: GarageConfig,
+  wall: Wall,
+  setback = 0,
+): { position: V3; rotationY: number } {
+  const hw = config.width / 2 - setback;
+  const hl = config.length / 2 - setback;
   switch (wall) {
     case 'front':
       return { position: [0, 0, hl], rotationY: 0 };
@@ -277,38 +292,56 @@ function buildPanel(ctx: Ctx, spec: PanelSpec): Group {
 }
 
 /** Top edge of a wall as (s, y) vertices: roof line, apex, or the parapet. */
-function wallTopLine(ctx: Ctx, wall: Wall, forCladding: boolean): [number, number][] {
+function wallTopLine(
+  ctx: Ctx,
+  wall: Wall,
+  forCladding: boolean,
+  segment?: WallSegment,
+): [number, number][] {
   const { config, catalog } = ctx;
   const len = wallLength(config, wall);
+  const { s0, s1, setback } = segment ?? { s0: -len / 2, s1: len / 2, setback: 0 };
   const parapet = parapetTop(config, catalog.roof);
-  if (parapet !== null && forCladding) {
+  if (parapet !== null && forCladding && setback === 0) {
     return [
-      [-len / 2, parapet],
-      [len / 2, parapet],
+      [s0, parapet],
+      [s1, parapet],
     ];
   }
-  const ss =
-    config.roof.type === 'gable' && (wall === 'front' || wall === 'back')
-      ? [-len / 2, 0, len / 2]
-      : [-len / 2, len / 2];
-  return ss.map((s) => [s, wallTopAt(config, catalog.roof, wall, s)] as [number, number]);
+  const apex =
+    config.roof.type === 'gable' &&
+    (wall === 'front' || wall === 'back') &&
+    s0 < -1e-6 &&
+    s1 > 1e-6;
+  return (apex ? [s0, 0, s1] : [s0, s1]).map(
+    (s) => [s, wallTopAt(config, catalog.roof, wall, s, setback)] as [number, number],
+  );
 }
 
 function buildWall(ctx: Ctx, wall: Wall): Group | null {
-  const { config, catalog } = ctx;
-  const infill = infillOf(config, wall);
+  const infill = infillOf(ctx.config, wall);
   if (infill === 'house' || infill === 'open') return null;
-  const len = wallLength(config, wall);
-  const s0 = -len / 2;
-  const s1 = len / 2;
+  const parts = wallSegments(ctx.config, wall).map((seg) =>
+    buildWallSegment(ctx, wall, seg, infill === 'clad'),
+  );
+  if (parts.length === 1) return parts[0]!;
+  const g = new Group();
+  g.name = `wall-group:${wall}`;
+  g.userData.wall = wall;
+  g.add(...parts);
+  return g;
+}
+
+function buildWallSegment(ctx: Ctx, wall: Wall, seg: WallSegment, clad: boolean): Group {
+  const { config, catalog } = ctx;
+  const { s0, s1, setback } = seg;
   const roof = catalog.roof;
-  const clad = infill === 'clad';
-  const top = wallTopLine(ctx, wall, clad);
+  const top = wallTopLine(ctx, wall, clad, seg);
 
   // Holes: clamp to the wall and skip any that would overlap an accepted hole,
   // so invalid configurations still render (validation explains the issue).
   const holes: Hole[] = [];
-  for (const o of config.openings.filter((x) => x.wall === wall)) {
+  for (const o of config.openings.filter((x) => x.wall === wall && x.x > s0 && x.x < s1)) {
     if (!clad && o.type !== 'door') continue;
     const sill = sillOf(ctx, o);
     const a = Math.max(s0 + 0.02, o.x - o.width / 2);
@@ -321,7 +354,7 @@ function buildWall(ctx: Ctx, wall: Wall): Group | null {
     holes.push(clad ? [a, b, sill, t] : [a - 0.05, b + 0.05, sill, t + 0.05]);
   }
 
-  const f = wallFrame(config, wall);
+  const f = wallFrame(config, wall, setback);
   const g = buildPanel(ctx, {
     name: `wall-group:${wall}`,
     position: f.position,
@@ -332,7 +365,7 @@ function buildWall(ctx: Ctx, wall: Wall): Group | null {
   });
   g.userData.wall = wall;
 
-  if (clad && parapetTop(config, roof) === null) {
+  if (clad && (parapetTop(config, roof) === null || setback > 0)) {
     // Flashing along the top edge of the wall (hides the joint under the roof).
     const band = 0.075;
     const z = MODEL.trimThickness;
@@ -402,6 +435,38 @@ function buildStructure(ctx: Ctx): Group {
   const h = (x: number, z: number) => roofHeightAt(config, roof, x, z);
   const parapet = parapetTop(config, roof);
 
+  /** Beam (or parapet fascia) along the outer line where there is no wall under it. */
+  const roofEdge = (wall: Wall, seg: WallSegment): Object3D[] => {
+    const f = wallFrame(config, wall);
+    const top = wallTopLine(ctx, wall, false, seg);
+    if (parapet !== null) {
+      // Flat roof: a clad fascia band from just under the roof up to the parapet.
+      return [
+        buildPanel(ctx, {
+          name: `fascia-group:${wall}`,
+          paintedInside: true,
+          position: f.position,
+          rotationY: f.rotationY,
+          top: top.map(([s]) => [s, parapet] as [number, number]),
+          infill: 'clad',
+          holes: [],
+          bottom: Math.min(...top.map(([, y]) => y)) - 0.14,
+        }),
+      ];
+    }
+    const toWorld = (s: number, y: number): V3 => {
+      const p = wallPoint(config, wall, s, inset);
+      return [p.x, y, p.z];
+    };
+    const beams: Object3D[] = [];
+    for (let i = 0; i < top.length - 1; i++) {
+      const [sa, ya] = top[i]!;
+      const [sb, yb] = top[i + 1]!;
+      beams.push(topBeam(ctx, toWorld(sa, ya), toWorld(sb, yb)));
+    }
+    return beams;
+  };
+
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const a = infillOf(config, sz > 0 ? 'front' : 'back');
@@ -413,9 +478,22 @@ function buildStructure(ctx: Ctx): Group {
     }
   }
 
+  // Recessed corners: a post carries the roof where the walls step back.
+  for (const { corner } of recessesOf(config)) {
+    const [end, side] = cornerWalls(corner);
+    const x = (side === 'right' ? 1 : -1) * (hw - inset);
+    const z = (end === 'front' ? 1 : -1) * (hl - inset);
+    g.add(post(ctx, x, z, h(x, z)));
+  }
+
   for (const wall of WALLS) {
     const infill = infillOf(config, wall);
-    if (infill === 'clad' || infill === 'house') continue;
+    if (infill === 'house') continue;
+    if (infill === 'clad') {
+      for (const seg of wallSegments(config, wall))
+        if (seg.setback > 0) g.add(...roofEdge(wall, { ...seg, setback: 0 }));
+      continue;
+    }
     if (wall === 'left' || wall === 'right') {
       const sx = wall === 'right' ? 1 : -1;
       const n = postsAlong(config.length);
@@ -424,70 +502,53 @@ function buildStructure(ctx: Ctx): Group {
         g.add(post(ctx, sx * (hw - inset), z, h(sx * (hw - inset), z)));
       }
     }
-    const f = wallFrame(config, wall);
-    const top = wallTopLine(ctx, wall, false);
-    const toWorld = (s: number, y: number): V3 => {
-      const p = wallPoint(config, wall, s);
-      const out = new Vector3(0, 0, -inset).applyAxisAngle(new Vector3(0, 1, 0), f.rotationY);
-      return [p.x + out.x, y, p.z + out.z];
-    };
-    if (parapet !== null) {
-      // Flat roof: a clad fascia band from just under the roof up to the parapet.
-      g.add(
-        buildPanel(ctx, {
-          name: `fascia-group:${wall}`,
-          paintedInside: true,
-          position: f.position,
-          rotationY: f.rotationY,
-          top: top.map(([s]) => [s, parapet] as [number, number]),
-          infill: 'clad',
-          holes: [],
-          bottom: Math.min(...top.map(([, y]) => y)) - 0.14,
-        }),
-      );
-    } else {
-      for (let i = 0; i < top.length - 1; i++) {
-        const [sa, ya] = top[i]!;
-        const [sb, yb] = top[i + 1]!;
-        g.add(topBeam(ctx, toWorld(sa, ya), toWorld(sb, yb)));
-      }
-    }
+    const len = wallLength(config, wall);
+    g.add(...roofEdge(wall, { s0: -len / 2, s1: len / 2, setback: 0 }));
   }
   return g;
 }
 
-/** Side canopy under the extended roof slope: posts, edge beams and side infills. */
-function buildAnnex(ctx: Ctx): Group | null {
+/** Canopy under the extended roof: posts, edge beams and infills of its outer sides. */
+function buildAnnex(ctx: Ctx, annex: Annex): Group {
   const { config, catalog } = ctx;
-  const annex = config.annex;
-  if (!annex) return null;
-  const roof = catalog.roof;
   const g = new Group();
   g.name = 'annex';
-  const hw = config.width / 2;
-  const hl = config.length / 2;
-  const sx = annex.side === 'right' ? 1 : -1;
-  const xo = annexOuterX(config)!;
+  const r = annexRect(config, annex);
   const inset = POST.size / 2;
-  const xp = xo - sx * inset;
-  const h = (x: number, z: number) => roofHeightAt(config, roof, x, z);
+  const sideways = annex.side === 'left' || annex.side === 'right';
+  const h = (x: number, z: number) => roofHeightAt(config, catalog.roof, x, z);
+  const inside = (v: number, lo: number, hi: number) =>
+    Math.min(hi - inset, Math.max(lo + inset, v));
+  /** Plan point kept half a post inside the canopy, on the roof line. */
+  const at = (x: number, z: number): V3 => {
+    const px = inside(x, r.minX, r.maxX);
+    const pz = inside(z, r.minZ, r.maxZ);
+    return [px, h(px, pz), pz];
+  };
+  /** Points where the roof line bends (the ridge) between two plan points. */
+  const line = (p: { x: number; z: number }, q: { x: number; z: number }) =>
+    config.roof.type === 'gable' && p.x * q.x < -1e-6 ? [p, { x: 0, z: p.z }, q] : [p, q];
+  const beams = (p: { x: number; z: number }, q: { x: number; z: number }) => {
+    const pts = line(p, q);
+    for (let i = 0; i < pts.length - 1; i++)
+      g.add(topBeam(ctx, at(pts[i]!.x, pts[i]!.z), at(pts[i + 1]!.x, pts[i + 1]!.z), 'annex-beam'));
+  };
 
-  const zs = [-hl + inset];
-  const n = postsAlong(config.length);
-  for (let i = 1; i <= n; i++) zs.push(-hl + (config.length * i) / (n + 1));
-  zs.push(hl - inset);
-  for (const z of zs) g.add(post(ctx, xp, z, h(xp, z)));
-  g.add(topBeam(ctx, [xp, h(xp, -hl), -hl], [xp, h(xp, hl), hl], 'annex-beam'));
-  const xi = sx * hw;
-  for (const z of [-hl + inset, hl - inset]) {
-    g.add(topBeam(ctx, [xi, h(xi, z), z], [xp, h(xp, z), z], 'annex-beam'));
+  const [p, q] = annexOuterEdge(config, annex);
+  const n = annexPosts(config, annex);
+  for (let i = 0; i <= n + 1; i++) {
+    const k = i / (n + 1);
+    const [x, y, z] = at(p.x + (q.x - p.x) * k, p.z + (q.z - p.z) * k);
+    g.add(post(ctx, x, z, y));
   }
+  beams(p, q);
 
   if (config.roof.type === 'flat') {
-    const y = h(xo, 0);
+    const y = Math.min(h(p.x, p.z), h(q.x, q.z)) - 0.02;
+    const e = 0.05;
     const m = beam(
-      [xo, y - 0.02, -hl - 0.05],
-      [xo, y - 0.02, hl + 0.05],
+      sideways ? [p.x, y, p.z - e] : [p.x - e, y, p.z],
+      sideways ? [q.x, y, q.z + e] : [q.x + e, y, q.z],
       0.18,
       ctx.mats.trim(ctx.trimColor),
       0.03,
@@ -496,55 +557,45 @@ function buildAnnex(ctx: Ctx): Group | null {
     g.add(m);
   }
 
-  // Side infills: ends (front/back) between the wall and the outer posts, and the outer side.
-  const ends: { infill: WallInfill; wall: 'front' | 'back' }[] = [
-    { infill: annex.front, wall: 'front' },
-    { infill: annex.back, wall: 'back' },
-  ];
-  for (const e of ends) {
-    if (e.infill === 'open') continue;
-    const f = wallFrame(config, e.wall);
-    const zf = e.wall === 'front' ? hl : -hl;
-    // Local s along the front wall is +x; along the back wall it is -x.
-    const toS = (x: number) => (e.wall === 'front' ? x : -x);
-    const pts: [number, number][] = [
-      [toS(xi), h(xi, zf)],
-      [toS(xo), h(xo, zf)],
-    ];
-    pts.sort((p, q) => p[0] - q[0]);
-    g.add(
-      buildPanel(ctx, {
-        name: `annex-${e.wall}-group`,
-        paintedInside: true,
-        position: f.position,
-        rotationY: f.rotationY,
-        top: pts,
-        infill: e.infill,
-        holes: [],
-      }),
-    );
-  }
-  if (annex.outer !== 'open') {
-    const wall: Wall = annex.side;
+  /** Infill panel facing `wall`, along the line p–q. */
+  const infill = (
+    name: string,
+    wall: Wall,
+    kind: WallInfill,
+    from: { x: number; z: number },
+    to: { x: number; z: number },
+  ) => {
+    if (kind === 'open') return;
     const f = wallFrame(config, wall);
-    // Local s on the right wall runs along -z, on the left wall along +z.
-    const toS = (z: number) => (wall === 'right' ? -z : z);
-    const pts: [number, number][] = [
-      [toS(-hl), h(xo, -hl)],
-      [toS(hl), h(xo, hl)],
-    ];
-    pts.sort((p, q) => p[0] - q[0]);
+    // Local s: +x at the front, -x at the back, +z on the left, -z on the right.
+    const toS = (a: { x: number; z: number }) =>
+      ({ front: a.x, back: -a.x, left: a.z, right: -a.z })[wall];
+    const top = line(from, to).map((a) => [toS(a), h(a.x, a.z)] as [number, number]);
     g.add(
       buildPanel(ctx, {
-        name: 'annex-outer-group',
+        name,
         paintedInside: true,
-        position: [xo, 0, 0],
+        position: wall === 'front' || wall === 'back' ? [0, 0, from.z] : [from.x, 0, 0],
         rotationY: f.rotationY,
-        top: pts,
-        infill: annex.outer,
+        top: top.sort((a, b) => a[0] - b[0]),
+        infill: kind,
         holes: [],
       }),
     );
+  };
+  infill('annex-outer-group', annex.side, annex.outer, p, q);
+  for (const [end, kind] of annexEnds(annex)) {
+    const [from, to] = sideways
+      ? [
+          { x: r.minX, z: end === 'front' ? r.maxZ : r.minZ },
+          { x: r.maxX, z: end === 'front' ? r.maxZ : r.minZ },
+        ]
+      : [
+          { x: end === 'left' ? r.minX : r.maxX, z: r.minZ },
+          { x: end === 'left' ? r.minX : r.maxX, z: r.maxZ },
+        ];
+    beams(from!, to!);
+    infill(`annex-${end}-group`, end, kind, from!, to!);
   }
   return g;
 }
@@ -623,9 +674,15 @@ function slopes(config: GarageConfig, catalog: Catalog): Slope[] {
   // Flat roofs sit inside the parapet; no overhang at the house either.
   const over = (v: [number, number], base: number) =>
     flat ? -0.03 : config.house === sideOf(v) ? 0 : base;
-  // The slope continues over a side canopy.
-  const ext = (v: [number, number]) =>
-    config.annex && sideOf(v) === config.annex.side ? config.annex.width + (flat ? 0.08 : 0) : 0;
+  // The roof continues over canopies and the front overhang.
+  const annexes = annexesOf(config);
+  const ahead = frontOverhangOf(config);
+  const ext = (v: [number, number]) => {
+    const side = sideOf(v);
+    const annex = annexes.find((a) => a.side === side);
+    if (annex) return annex.width + (flat ? 0.08 : 0);
+    return side === 'front' ? ahead : 0;
+  };
   const neg = (v: [number, number]): [number, number] => [-v[0], -v[1]];
   const eo = MODEL.eaveOverhang;
   const go = MODEL.gableOverhang;
@@ -764,7 +821,12 @@ function buildRoof(ctx: Ctx): Group {
 
   if (config.roof.type === 'gable') {
     // Ridge cap: two narrow flashings bent over the ridge.
-    const L = config.length / 2 + MODEL.gableOverhang + 0.01;
+    const ext = (side: Wall) =>
+      annexesOf(config).find((a) => a.side === side)?.width ??
+      (side === 'front' ? frontOverhangOf(config) : 0);
+    const half = config.length / 2 + MODEL.gableOverhang + 0.01;
+    const z0 = -(half + ext('back'));
+    const z1 = half + ext('front');
     const yr = config.height + roofRise(config, catalog.roof) + t + 0.006;
     for (const side of [-1, 1]) {
       const w = 0.13;
@@ -772,15 +834,15 @@ function buildRoof(ctx: Ctx): Group {
       const dy = Math.sin(pitch) * w;
       const geo = quad(
         [
-          [0, yr, -L],
-          [0, yr, L],
-          [side * dx, yr - dy, L],
-          [side * dx, yr - dy, -L],
+          [0, yr, z0],
+          [0, yr, z1],
+          [side * dx, yr - dy, z1],
+          [side * dx, yr - dy, z0],
         ],
         [
           [0, 0],
-          [2 * L, 0],
-          [2 * L, w],
+          [z1 - z0, 0],
+          [z1 - z0, w],
           [0, w],
         ],
         [0, 1, 0],
@@ -841,8 +903,12 @@ function buildGutter(ctx: Ctx, s: Slope, a: V3, b: V3): Object3D[] {
   out.push(gutter);
 
   // Downpipes at both ends, just outside the wall corners.
-  const inset = MODEL.gableOverhang + 0.12;
+  const ahead = frontOverhangOf(ctx.config);
+  // A roof reaching out over the entrance: its downpipe still comes down along the wall.
+  const eaveOut = sideOf(s.d) === 'front' ? ahead : 0;
   for (const end of [0, 1]) {
+    const facing: [number, number] = end === 0 ? [-s.a[0], -s.a[1]] : s.a;
+    const inset = MODEL.gableOverhang + 0.12 + (sideOf(facing) === 'front' ? ahead : 0);
     const p = new Vector3().lerpVectors(new Vector3(...a), new Vector3(...b), end);
     const along = dir
       .clone()
@@ -852,10 +918,10 @@ function buildGutter(ctx: Ctx, s: Slope, a: V3, b: V3): Object3D[] {
     const outward = new Vector3(s.d[0], 0, s.d[1]);
     const top = p.clone().add(outward.clone().multiplyScalar(r * 0.8));
     top.y = mid.y - r * 0.5;
-    const wallX = outward.clone().multiplyScalar(-(MODEL.eaveOverhang - 0.07));
+    const wallX = outward.clone().multiplyScalar(-(MODEL.eaveOverhang - 0.07 + eaveOut));
     const bendTop = top
       .clone()
-      .add(new Vector3(0, -0.18, 0))
+      .add(new Vector3(0, -0.18 - 0.12 * eaveOut, 0))
       .add(wallX);
     const bottom = new Vector3(bendTop.x, 0.18, bendTop.z);
     const shoe = bottom.clone().add(outward.clone().multiplyScalar(0.09)).setY(0.08);
@@ -921,6 +987,7 @@ function buildCornerTrims(ctx: Ctx): Group {
   const { config, catalog } = ctx;
   const g = new Group();
   g.name = 'corner-trims';
+  const recesses = recessesOf(config);
   const trim = ctx.mats.trim(ctx.trimColor);
   const w = MODEL.cornerTrim;
   const th = MODEL.trimThickness;
@@ -928,32 +995,40 @@ function buildCornerTrims(ctx: Ctx): Group {
   const hl = config.length / 2;
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const x = sx * hw;
-      const z = sz * hl;
-      const wa = infillOf(config, sz > 0 ? 'front' : 'back');
-      const wb = infillOf(config, sx > 0 ? 'right' : 'left');
-      if (wa !== 'clad' || wb !== 'clad') continue;
-      const top =
-        parapetTop(config, catalog.roof) ??
-        Math.min(
-          wallTopAt(config, catalog.roof, sz > 0 ? 'front' : 'back', sz > 0 ? x : -x),
-          wallTopAt(config, catalog.roof, sx > 0 ? 'right' : 'left', sx > 0 ? -z : z),
+      const end = sz > 0 ? 'front' : 'back';
+      const side = sx > 0 ? 'right' : 'left';
+      if (infillOf(config, end) !== 'clad' || infillOf(config, side) !== 'clad') continue;
+      const recess = recesses.find((r) => {
+        const [e, s] = cornerWalls(r.corner);
+        return e === end && s === side;
+      });
+      // A recess turns one outer corner into two.
+      const corners: [number, number][] = recess
+        ? [
+            [sx * hw, sz * (hl - recess.depth)],
+            [sx * (hw - recess.width), sz * hl],
+          ]
+        : [[sx * hw, sz * hl]];
+      for (const [x, z] of corners) {
+        const top =
+          (recess ? null : parapetTop(config, catalog.roof)) ??
+          roofHeightAt(config, catalog.roof, x, z);
+        // Two flanges of an L-profile, slightly proud of the cladding.
+        g.add(
+          box(
+            [w, top, th],
+            [x - (sx * w) / 2 + sx * th, top / 2, z + (sz * th) / 2],
+            trim,
+            'corner-trim',
+          ),
+          box(
+            [th, top, w],
+            [x + (sx * th) / 2, top / 2, z - (sz * w) / 2 + sz * th],
+            trim,
+            'corner-trim',
+          ),
         );
-      // Two flanges of an L-profile, slightly proud of the cladding.
-      g.add(
-        box(
-          [w, top, th],
-          [x - (sx * w) / 2 + sx * th, top / 2, z + (sz * th) / 2],
-          trim,
-          'corner-trim',
-        ),
-        box(
-          [th, top, w],
-          [x + (sx * th) / 2, top / 2, z - (sz * w) / 2 + sz * th],
-          trim,
-          'corner-trim',
-        ),
-      );
+      }
     }
   }
   return g;
@@ -1020,7 +1095,7 @@ function buildOpening(ctx: Ctx, o: Opening): Group | null {
   const g = new Group();
   g.name = `opening:${o.id}`;
   g.userData = { openingId: o.id, wall: o.wall, type: o.type };
-  const f = wallFrame(config, o.wall);
+  const f = wallFrame(config, o.wall, setbackAt(config, o.wall, o.x));
   g.position.set(...f.position);
   g.rotation.y = f.rotationY;
 
@@ -1180,7 +1255,9 @@ function ease(t: number): number {
 function buildFrame(ctx: Ctx): Object3D {
   const { config, catalog } = ctx;
   const reinforced = ctx.addons.has('reinforced');
-  const p = reinforced ? 0.04 : 0.03;
+  const profile =
+    catalog.frameProfiles.find((x) => x.id === config.frameProfile) ?? catalog.frameProfiles[0];
+  const p = profile ? Math.max(profile.width, profile.height) / 1000 : reinforced ? 0.04 : 0.03;
   const spacing = reinforced ? 0.8 : 1.1;
   const inset = MODEL.wallInset + p / 2 + 0.002;
   const matrices: Matrix4[] = [];
@@ -1188,66 +1265,68 @@ function buildFrame(ctx: Ctx): Object3D {
 
   for (const wall of WALLS) {
     if (infillOf(config, wall) !== 'clad') continue;
-    const len = wallLength(config, wall);
-    const f = wallFrame(config, wall);
-    const rot = new Matrix4().makeRotationY(f.rotationY);
-    const toWorld = (s: number, y: number): Vector3 =>
-      new Vector3(s, y, -inset).applyMatrix4(rot).add(new Vector3(...f.position));
-    const openings = config.openings
-      .filter((o) => o.wall === wall)
-      .map((o) => ({
-        a: o.x - o.width / 2 - p,
-        b: o.x + o.width / 2 + p,
-        sill: sillOf(ctx, o),
-        o,
-      }));
-    const count = Math.max(1, Math.round(len / spacing));
-    const posts: number[] = [];
-    for (let i = 0; i <= count; i++) posts.push(-len / 2 + p / 2 + ((len - p) * i) / count);
-    for (const o of openings) posts.push(o.a + p / 2, o.b - p / 2);
-    for (const s of posts) {
-      const blocked = openings.find((o) => s > o.a + p && s < o.b - p);
-      const top = wallTopAt(config, roof, wall, s) - 0.03;
-      if (!blocked) {
-        matrices.push(beamMatrix(toWorld(s, 0), toWorld(s, top), p));
-      } else if (blocked.sill > 0.1) {
-        matrices.push(beamMatrix(toWorld(s, 0), toWorld(s, blocked.sill), p));
-        const head = blocked.sill + blocked.o.height;
-        if (top - head > 0.1) matrices.push(beamMatrix(toWorld(s, head), toWorld(s, top), p));
-      } else {
-        const head = blocked.o.height;
-        if (top - head > 0.1) matrices.push(beamMatrix(toWorld(s, head + p), toWorld(s, top), p));
+    for (const { s0: from, s1: to, setback } of wallSegments(config, wall)) {
+      const len = to - from;
+      const f = wallFrame(config, wall, setback);
+      const rot = new Matrix4().makeRotationY(f.rotationY);
+      const toWorld = (s: number, y: number): Vector3 =>
+        new Vector3(s, y, -inset).applyMatrix4(rot).add(new Vector3(...f.position));
+      const openings = config.openings
+        .filter((o) => o.wall === wall && o.x > from && o.x < to)
+        .map((o) => ({
+          a: o.x - o.width / 2 - p,
+          b: o.x + o.width / 2 + p,
+          sill: sillOf(ctx, o),
+          o,
+        }));
+      const count = Math.max(1, Math.round(len / spacing));
+      const posts: number[] = [];
+      for (let i = 0; i <= count; i++) posts.push(from + p / 2 + ((len - p) * i) / count);
+      for (const o of openings) posts.push(o.a + p / 2, o.b - p / 2);
+      for (const s of posts) {
+        const blocked = openings.find((o) => s > o.a + p && s < o.b - p);
+        const top = wallTopAt(config, roof, wall, s, setback) - 0.03;
+        if (!blocked) {
+          matrices.push(beamMatrix(toWorld(s, 0), toWorld(s, top), p));
+        } else if (blocked.sill > 0.1) {
+          matrices.push(beamMatrix(toWorld(s, 0), toWorld(s, blocked.sill), p));
+          const head = blocked.sill + blocked.o.height;
+          if (top - head > 0.1) matrices.push(beamMatrix(toWorld(s, head), toWorld(s, top), p));
+        } else {
+          const head = blocked.o.height;
+          if (top - head > 0.1) matrices.push(beamMatrix(toWorld(s, head + p), toWorld(s, top), p));
+        }
       }
-    }
-    // Bottom rail (interrupted by gates and doors), top rail following the roof line.
-    const cuts = openings.filter((o) => o.sill < 0.1).sort((x, y) => x.a - y.a);
-    let start = -len / 2;
-    for (const c of cuts) {
-      if (c.a - start > 0.1)
-        matrices.push(beamMatrix(toWorld(start, p / 2), toWorld(c.a, p / 2), p));
-      start = c.b;
-    }
-    if (len / 2 - start > 0.1)
-      matrices.push(beamMatrix(toWorld(start, p / 2), toWorld(len / 2, p / 2), p));
-    const apex = config.roof.type === 'gable' && (wall === 'front' || wall === 'back');
-    const tops = apex ? [-len / 2, 0, len / 2] : [-len / 2, len / 2];
-    for (let i = 0; i < tops.length - 1; i++) {
-      const s0 = tops[i]!;
-      const s1 = tops[i + 1]!;
-      matrices.push(
-        beamMatrix(
-          toWorld(s0, wallTopAt(config, roof, wall, s0) - p / 2 - 0.02),
-          toWorld(s1, wallTopAt(config, roof, wall, s1) - p / 2 - 0.02),
-          p,
-        ),
-      );
-    }
-    // Lintels over openings.
-    for (const o of openings) {
-      const y = o.sill + o.o.height + p / 2;
-      matrices.push(beamMatrix(toWorld(o.a, y), toWorld(o.b, y), p));
-      if (o.sill > 0.1)
-        matrices.push(beamMatrix(toWorld(o.a, o.sill - p / 2), toWorld(o.b, o.sill - p / 2), p));
+      // Bottom rail (interrupted by gates and doors), top rail following the roof line.
+      const cuts = openings.filter((o) => o.sill < 0.1).sort((x, y) => x.a - y.a);
+      let start = from;
+      for (const c of cuts) {
+        if (c.a - start > 0.1)
+          matrices.push(beamMatrix(toWorld(start, p / 2), toWorld(c.a, p / 2), p));
+        start = c.b;
+      }
+      if (to - start > 0.1) matrices.push(beamMatrix(toWorld(start, p / 2), toWorld(to, p / 2), p));
+      const apex =
+        config.roof.type === 'gable' && (wall === 'front' || wall === 'back') && from < 0 && to > 0;
+      const tops = apex ? [from, 0, to] : [from, to];
+      for (let i = 0; i < tops.length - 1; i++) {
+        const s0 = tops[i]!;
+        const s1 = tops[i + 1]!;
+        matrices.push(
+          beamMatrix(
+            toWorld(s0, wallTopAt(config, roof, wall, s0, setback) - p / 2 - 0.02),
+            toWorld(s1, wallTopAt(config, roof, wall, s1, setback) - p / 2 - 0.02),
+            p,
+          ),
+        );
+      }
+      // Lintels over openings.
+      for (const o of openings) {
+        const y = o.sill + o.o.height + p / 2;
+        matrices.push(beamMatrix(toWorld(o.a, y), toWorld(o.b, y), p));
+        if (o.sill > 0.1)
+          matrices.push(beamMatrix(toWorld(o.a, o.sill - p / 2), toWorld(o.b, o.sill - p / 2), p));
+      }
     }
   }
 
@@ -1318,7 +1397,7 @@ function buildExtras(ctx: Ctx): Object3D[] {
       return o.type === 'gate' && (k === 'upAndOver' || k === 'sectional');
     });
     if (gate) {
-      const f = wallFrame(config, gate.wall);
+      const f = wallFrame(config, gate.wall, setbackAt(config, gate.wall, gate.x));
       const grp = new Group();
       grp.position.set(...f.position);
       grp.rotation.y = f.rotationY;
@@ -1453,8 +1532,7 @@ export function buildGarage(
   root.add(buildRoof(ctx));
   root.add(buildCornerTrims(ctx));
   root.add(buildStructure(ctx));
-  const annex = buildAnnex(ctx);
-  if (annex) root.add(annex);
+  for (const annex of annexesOf(config)) root.add(buildAnnex(ctx, annex));
   if (options.context !== false) {
     const house = buildHouse(ctx);
     if (house) root.add(house);

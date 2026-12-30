@@ -1,7 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { CameraControls } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
-import { planBounds, roofRise, type GarageConfig, type Wall } from '@garage/shared';
+import {
+  annexesOf,
+  frontOverhangOf,
+  planBounds,
+  roofRise,
+  type GarageConfig,
+  type Wall,
+} from '@garage/shared';
 import { MathUtils, type PerspectiveCamera } from 'three';
 import { useStore, type CameraPreset } from '../state/store';
 import { REDUCED_MOTION } from '../lib/env';
@@ -22,20 +29,27 @@ function fitDistance(r: number, camera: PerspectiveCamera): number {
   return (r / Math.sin(fov / 2)) * 0.98;
 }
 
+/** What has to fit in the picture: the building and the roof reaching out at the front. */
+function viewBounds(config: GarageConfig) {
+  const b = planBounds(config);
+  return { ...b, maxZ: b.maxZ + frontOverhangOf(config) };
+}
+
 export function presetPose(
   preset: CameraPreset,
   config: GarageConfig,
   ridge: number,
   camera: PerspectiveCamera,
   wall?: Wall,
+  margin = 1,
 ): { pos: [number, number, number]; target: [number, number, number] } {
-  const b = planBounds(config);
+  const b = viewBounds(config);
   const W = b.maxX - b.minX;
   const L = b.maxZ - b.minZ;
   const cx = (b.minX + b.maxX) / 2;
   const cz = (b.minZ + b.maxZ) / 2;
   const r = 0.5 * Math.hypot(W, L, ridge);
-  const D = fitDistance(r, camera);
+  const D = fitDistance(r, camera) * margin;
   const ty = Math.min(ridge * 0.45, 1.4);
   const target: [number, number, number] = [cx, ty, cz];
   const at = (x: number, y: number, z: number): [number, number, number] => [cx + x, y, cz + z];
@@ -48,7 +62,7 @@ export function presetPose(
       return { pos: at(dx * (half + d * 0.85), 1.6, dz * (half + d * 0.85)), target };
     }
     case 'side':
-      return { pos: at(D * 0.95, 2.0, -L * 0.15), target };
+      return { pos: at(D * (margin > 1 ? 1.06 : 0.95) + W * 0.3, 2.0, -L * 0.1), target };
     case 'back':
       return { pos: at(-D * 0.62, 2.6, -D * 0.8), target };
     case 'roof':
@@ -70,7 +84,11 @@ export function CameraRig() {
   // While sizing the garage, keep it framed as it grows or shrinks.
   const dimsKey = useStore((s) =>
     s.step === 'model' || s.step === 'dimensions' || s.step === 'roof'
-      ? `${s.config.width}x${s.config.length}x${s.config.height}:${s.config.roof.type}:${s.config.annex?.side ?? ''}${s.config.annex?.width ?? ''}:${s.config.house ?? ''}`
+      ? `${s.config.width}x${s.config.length}x${s.config.height}:${s.config.roof.type}${s.config.roof.pitch ?? ''}/${s.config.roof.frontOverhang ?? ''}:${annexesOf(
+          s.config,
+        )
+          .map((a) => a.side + a.width)
+          .join()}:${s.config.house ?? ''}`
       : '',
   );
   const first = useRef(true);
@@ -82,11 +100,13 @@ export function CameraRig() {
     const { config, tenant } = useStore.getState();
     if (!tenant) return;
     const ridge = config.height + roofRise(config, tenant.catalog.roof);
-    const b = planBounds(config);
+    const b = viewBounds(config);
     const r = 0.5 * Math.hypot(b.maxX - b.minX, b.maxZ - b.minZ, ridge);
     controls.minDistance = Math.max(2.5, r * 1.1);
     controls.maxDistance = Math.min(60, r * 7 + 6);
-    const pose = presetPose(request.preset, config, ridge, camera, request.wall);
+    // Dimension labels stand outside the building and need room of their own.
+    const margin = useStore.getState().showDims ? (size.width < 640 ? 1.2 : 1.08) : 1;
+    const pose = presetPose(request.preset, config, ridge, camera, request.wall, margin);
     void controls.setLookAt(...pose.pos, ...pose.target, !first.current && !REDUCED_MOTION);
     first.current = false;
     // Size is a dependency so a resize re-fits the current view.

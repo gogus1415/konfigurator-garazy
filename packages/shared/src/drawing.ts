@@ -1,10 +1,17 @@
 import {
-  annexOuterX,
+  annexEnds,
+  annexesOf,
+  annexPosts,
+  annexRect,
+  frontOverhangOf,
   parapetTop,
   planBounds,
   postsAlong,
+  recessesOf,
   roofHeightAt,
+  setbackAt,
   wallLength,
+  wallSegments,
   type RoofParams,
 } from './geometry.js';
 import { WALLS, type Catalog, type GarageConfig, type Wall, type WallInfill } from './schemas.js';
@@ -92,13 +99,19 @@ export function elevation(config: GarageConfig, catalog: Catalog, wall: Wall): D
   const wallTop = (s: number) =>
     top ?? (gableEnd ? heightAt(sign * s, planeZ) : heightAt(planeX, sign * s));
 
-  const fillArea = (s0: number, s1: number, infill: WallInfill, yTop: (s: number) => number) => {
+  const fillArea = (
+    s0: number,
+    s1: number,
+    infill: WallInfill,
+    yTop: (s: number) => number,
+    between?: number,
+  ) => {
     const mid = s0 < 0 && s1 > 0 ? [0] : [];
     const crest = [s1, ...mid, s0].map((s): Pt => [s, yTop(s)]);
     if (infill === 'clad') {
       shapes.push({ kind: 'poly', points: [[s0, 0], [s1, 0], ...crest], fill: c.wall });
       const cladding = catalog.claddings.find((x) => x.id === config.wallCladding);
-      const step = cladding?.profile === 'softline' ? 0.35 : 0.2;
+      const step = { softline: 0.35, seam: 0.5, sandwich: 1 }[cladding?.profile as string] ?? 0.2;
       if (cladding?.orientation === 'vertical') {
         for (let s = s0 + step; s < s1 - 0.02; s += step)
           shapes.push({ kind: 'line', from: [s, 0], to: [s, yTop(s)], stroke: 'thin' });
@@ -120,7 +133,7 @@ export function elevation(config: GarageConfig, catalog: Catalog, wall: Wall): D
         });
     }
     // Front and back span freely; long sides get intermediate posts, as in the 3D model.
-    const n = gableEnd ? 0 : postsAlong(s1 - s0);
+    const n = between ?? (gableEnd ? 0 : postsAlong(s1 - s0));
     for (let i = 0; i <= n + 1; i++) {
       const s = s0 + ((s1 - s0) * i) / (n + 1);
       const x0 = Math.min(s1 - POST, Math.max(s0, s - POST / 2));
@@ -128,37 +141,57 @@ export function elevation(config: GarageConfig, catalog: Catalog, wall: Wall): D
     }
   };
 
-  // Side canopy: next to the wall in the end views, in front of or behind it from the sides.
-  const annex = config.annex;
-  const annexX = annexOuterX(config);
+  // Canopies: next to the wall when they stand on a neighbouring side, else in front or behind.
+  const annexes = annexesOf(config);
+  const facing = annexes.find((x) => x.side === wall);
   let minS = -half;
   let maxS = half;
-  if (annex && annexX !== null && gableEnd) {
-    const outer = sign * annexX;
-    const inner = Math.sign(outer) * half;
-    minS = Math.min(minS, outer);
-    maxS = Math.max(maxS, outer);
-    fillArea(Math.min(outer, inner), Math.max(outer, inner), annex[wall as 'front' | 'back'], (s) =>
-      heightAt(sign * s, planeZ),
+  for (const annex of annexes) {
+    const end = annexEnds(annex).find(([w]) => w === wall);
+    if (!end) continue;
+    const r = annexRect(config, annex);
+    const [a, b] = gableEnd ? [sign * r.minX, sign * r.maxX] : [sign * r.minZ, sign * r.maxZ];
+    const s0 = Math.min(a, b);
+    const s1 = Math.max(a, b);
+    minS = Math.min(minS, s0);
+    maxS = Math.max(maxS, s1);
+    const plane = { left: r.minX, right: r.maxX, front: r.maxZ, back: r.minZ }[wall];
+    fillArea(
+      s0,
+      s1,
+      end[1],
+      (s) => (gableEnd ? heightAt(sign * s, plane) : heightAt(plane, sign * s)),
+      0,
     );
   }
+  /** Roof underside along the outer edge of the canopy in front of this wall. */
+  const facingTop = (s: number) => {
+    const r = annexRect(config, facing!);
+    return gableEnd
+      ? heightAt(sign * s, wall === 'front' ? r.maxZ : r.minZ)
+      : heightAt(wall === 'left' ? r.minX : r.maxX, sign * s);
+  };
 
   // Roof surface visible above the wall, and its edge.
   const cuts = [...new Set([minS, ...(minS < 0 && maxS > 0 ? [0] : []), maxS])];
   if (top === null) {
     const over = 0.1;
+    // The front overhang shows at the front end of the side views.
+    const ahead = frontOverhangOf(config);
+    const overLeft = over + (wall === 'right' ? ahead : 0);
+    const overRight = over + (wall === 'left' ? ahead : 0);
     const at = (s: number): Pt => {
       const inside = Math.min(maxS, Math.max(minS, s));
       return [s, profile(inside)];
     };
-    const upper = cuts.map((s, i) => at(i === 0 ? s - over : i === cuts.length - 1 ? s + over : s));
+    const upper = cuts.map((s, i) =>
+      at(i === 0 ? s - overLeft : i === cuts.length - 1 ? s + overRight : s),
+    );
     const lowerAt = (s: number) =>
-      annex && !gableEnd && annex.side === wall
-        ? heightAt(annexX!, sign * s)
-        : Math.min(wallTop(Math.min(half, Math.max(-half, s))), profile(s));
+      facing ? facingTop(s) : Math.min(wallTop(Math.min(half, Math.max(-half, s))), profile(s));
     const lower = cuts.map((s, i): Pt => [
-      i === 0 ? s - over : i === cuts.length - 1 ? s + over : s,
-      gableEnd ? wallTop(s) : lowerAt(s),
+      i === 0 ? s - overLeft : i === cuts.length - 1 ? s + overRight : s,
+      gableEnd && !facing ? wallTop(s) : lowerAt(s),
     ]);
     fillArea(-half, half, config.walls[wall], wallTop);
     shapes.push({
@@ -171,6 +204,23 @@ export function elevation(config: GarageConfig, catalog: Catalog, wall: Wall): D
     shapes.push({
       kind: 'poly',
       points: rect(-half - 0.03, top - 0.12, half + 0.03, top + 0.03),
+      fill: c.trim,
+    });
+  }
+
+  // Recessed corners: the edge of the front part and the post carrying the roof.
+  const pieces = wallSegments(config, wall);
+  const edges: number[] = [];
+  for (const g of pieces) {
+    if (!g.setback) continue;
+    const outer = g.s0 <= -half + 1e-6 ? g.s0 : g.s1;
+    const inner = outer === g.s0 ? g.s1 : g.s0;
+    edges.push(inner);
+    shapes.push({ kind: 'line', from: [inner, 0], to: [inner, wallTop(inner)], stroke: 'outline' });
+    const x0 = outer < 0 ? outer : outer - POST;
+    shapes.push({
+      kind: 'poly',
+      points: rect(x0, 0, x0 + POST, Math.min(wallTop(x0), wallTop(x0 + POST))),
       fill: c.trim,
     });
   }
@@ -217,19 +267,31 @@ export function elevation(config: GarageConfig, catalog: Catalog, wall: Wall): D
   }
 
   // The canopy's outer side stands in front of the garage wall.
-  if (annex && annexX !== null && !gableEnd && annex.side === wall)
-    fillArea(-half, half, annex.outer, (s) => heightAt(annexX, sign * s));
+  if (facing)
+    fillArea(
+      gableEnd ? minS : -half,
+      gableEnd ? maxS : half,
+      facing.outer,
+      facingTop,
+      annexPosts(config, facing),
+    );
 
   shapes.push({ kind: 'line', from: [minS - 0.2, 0], to: [maxS + 0.2, 0], stroke: 'outline' });
 
   const crest = top ?? Math.max(...cuts.map(profile));
   const dims: DrawDim[] = [];
-  const marks = [-half, ...openings.flatMap((o) => [o.x - o.width / 2, o.x + o.width / 2]), half];
-  if (openings.length)
+  const marks = [
+    -half,
+    ...openings.flatMap((o) => [o.x - o.width / 2, o.x + o.width / 2]),
+    ...edges,
+    half,
+  ].sort((a, b) => a - b);
+  const detailed = marks.length > 2;
+  if (detailed)
     for (let i = 1; i < marks.length; i++)
       if (marks[i]! - marks[i - 1]! > 0.02)
         dims.push({ axis: 'h', from: marks[i - 1]!, to: marks[i]!, level: 1 });
-  const total = openings.length ? 2 : 1;
+  const total = detailed ? 2 : 1;
   dims.push({ axis: 'h', from: -half, to: half, level: total });
   if (minS < -half) dims.push({ axis: 'h', from: minS, to: -half, level: total });
   if (maxS > half) dims.push({ axis: 'h', from: half, to: maxS, level: total });
@@ -240,7 +302,12 @@ export function elevation(config: GarageConfig, catalog: Catalog, wall: Wall): D
     shapes,
     dims,
     labels,
-    bounds: { minX: minS, maxX: maxS, minY: 0, maxY: crest + ROOF_EDGE },
+    bounds: {
+      minX: minS - (wall === 'right' ? frontOverhangOf(config) : 0),
+      maxX: maxS + (wall === 'left' ? frontOverhangOf(config) : 0),
+      minY: 0,
+      maxY: crest + ROOF_EDGE,
+    },
   };
 }
 
@@ -282,18 +349,25 @@ export function planView(config: GarageConfig): Drawing {
       }
       continue;
     }
-    shapes.push({
-      kind: 'poly',
-      points: band(wall, -half, half, 0, T),
-      fill: infill === 'slats' ? '#9AA1A8' : '#1E2226',
-      stroke: 'none',
-    });
+    for (const g of wallSegments(config, wall))
+      shapes.push({
+        kind: 'poly',
+        points: band(wall, g.s0, g.s1, g.setback, g.setback + T),
+        fill: infill === 'slats' ? '#9AA1A8' : '#1E2226',
+        stroke: 'none',
+      });
     for (const o of config.openings.filter((x) => x.wall === wall)) {
       const s0 = o.x - o.width / 2;
       const s1 = o.x + o.width / 2;
       shapes.push({
         kind: 'poly',
-        points: band(wall, s0, s1, -0.01, T + 0.01),
+        points: band(
+          wall,
+          s0,
+          s1,
+          setbackAt(config, wall, o.x) - 0.01,
+          setbackAt(config, wall, o.x) + T + 0.01,
+        ),
         fill: o.type === 'window' ? GLASS : '#FFFFFF',
         stroke: 'thin',
       });
@@ -301,22 +375,42 @@ export function planView(config: GarageConfig): Drawing {
   }
   if (config.roof.type === 'gable')
     shapes.push({ kind: 'line', from: [0, -hl + 0.8], to: [0, hl], stroke: 'dashed' });
-  if (config.annex) {
-    const outer = annexOuterX(config)!;
-    const [x0, x1] = [
-      Math.min(outer, Math.sign(outer) * hw),
-      Math.max(outer, Math.sign(outer) * hw),
-    ];
-    shapes.push({ kind: 'poly', points: rect(x0, -hl, x1, hl), stroke: 'thin' });
-    const n = postsAlong(config.length);
+  for (const r of recessesOf(config)) {
+    const x = r.corner.endsWith('Left') ? -hw : hw - T;
+    const y = r.corner.startsWith('front') ? -hl : hl - T;
+    shapes.push({ kind: 'poly', points: rect(x, y, x + T, y + T), fill: '#1E2226' });
+  }
+  const ahead = frontOverhangOf(config);
+  if (ahead)
+    shapes.push(
+      { kind: 'line', from: [b.minX, -hl - ahead], to: [b.maxX, -hl - ahead], stroke: 'dashed' },
+      { kind: 'line', from: [b.minX, -hl], to: [b.minX, -hl - ahead], stroke: 'dashed' },
+      { kind: 'line', from: [b.maxX, -hl], to: [b.maxX, -hl - ahead], stroke: 'dashed' },
+    );
+  for (const annex of annexesOf(config)) {
+    // The plan's y axis points to the back of the garage, i.e. y = -z.
+    const r = annexRect(config, annex);
+    const [x0, x1, y0, y1] = [r.minX, r.maxX, -r.maxZ, -r.minZ];
+    shapes.push({ kind: 'poly', points: rect(x0, y0, x1, y1), stroke: 'thin' });
+    const n = annexPosts(config, annex);
+    const side = annex.side === 'left' || annex.side === 'right';
     for (let i = 0; i <= n + 1; i++) {
-      const y = Math.min(hl - T, Math.max(-hl, -hl + (config.length * i) / (n + 1) - T / 2));
-      const x = outer < 0 ? outer : outer - T;
+      const [from, to] = side ? [y0, y1] : [x0, x1];
+      const p = Math.min(to - T, Math.max(from, from + ((to - from) * i) / (n + 1) - T / 2));
+      const x = side ? (annex.side === 'left' ? x0 : x1 - T) : p;
+      const y = side ? p : annex.side === 'front' ? y0 : y1 - T;
       shapes.push({ kind: 'poly', points: rect(x, y, x + T, y + T), fill: '#1E2226' });
     }
-    dims.push({ axis: 'h', from: x0, to: x1, level: 1 });
+    dims.push(
+      side ? { axis: 'h', from: x0, to: x1, level: 1 } : { axis: 'v', from: y0, to: y1, level: 1 },
+    );
   }
-  const bounds = { minX: b.minX, maxX: b.maxX, minY: -hl, maxY: hl };
+  const bounds = {
+    minX: b.minX,
+    maxX: b.maxX,
+    minY: Math.min(-b.maxZ, -hl - ahead),
+    maxY: -b.minZ,
+  };
   if (config.house) {
     const D = 0.7;
     const h =

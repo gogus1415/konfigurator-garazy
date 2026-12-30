@@ -15,6 +15,7 @@ export const DEMO_SETTINGS: QuoteSettings = quoteSettingsSchema.parse({
     email: 'biuro@example.com',
     website: 'www.example.com',
   },
+  contact: { phone: '000 000 100', hours: 'pn.–pt. 8–16' },
   depositPct: 20,
   leadTime: '4–6 tygodni od wpłaty zaliczki',
   terms:

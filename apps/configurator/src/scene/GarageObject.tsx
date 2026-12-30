@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Group, Plane, Vector3, type Object3D } from 'three';
 import { buildGarage, MaterialLibrary, wallFrame, type GarageModel } from '@garage/garage-model';
-import type { GarageConfig, Wall } from '@garage/shared';
+import { setbackAt, type GarageConfig, type Wall } from '@garage/shared';
 import { useStore } from '../state/store';
 import { REDUCED_MOTION } from '../lib/env';
 import { controlsRef } from './controls';
@@ -135,7 +135,7 @@ export function GarageObject() {
     if (!opening) return;
     state.selectOpening(hit.id);
     if (state.step !== 'openings') state.setStep('openings');
-    const f = wallFrame(state.config, hit.wall);
+    const f = wallFrame(state.config, hit.wall, setbackAt(state.config, hit.wall, opening.x));
     const plane = new Plane().setFromNormalAndCoplanarPoint(
       NORMALS[hit.wall],
       new Vector3(...f.position),

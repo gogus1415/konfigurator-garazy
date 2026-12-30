@@ -3,6 +3,7 @@ import { Check, Copy, X } from 'lucide-react';
 import { describeConfig } from '@garage/shared';
 import { useStore, useTenant } from '../state/store';
 import { useT } from '../lib/i18n';
+import { CallNote } from './CallButton';
 import { ICON } from './controls';
 
 export function ThanksView() {
@@ -70,6 +71,7 @@ export function ThanksView() {
               ))}
             </tbody>
           </table>
+          <CallNote />
           <div className="field" style={{ marginTop: 16 }}>
             <label htmlFor="thanks-link">{t('thanks.link')}</label>
             <div className="link-box">

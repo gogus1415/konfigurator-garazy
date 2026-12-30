@@ -68,6 +68,25 @@ describe('price of other product types', () => {
     expect(r.total).toBeGreaterThan(without.total);
   });
 
+  it('charges for the steel section and corner recesses only when chosen', () => {
+    const c = preset('ocieplany-wneka');
+    const r = price(c, pl, catalog);
+    expect(r.lines.find((l) => l.key === 'frame-profile')).toMatchObject({
+      label: 'Profil konstrukcji 40×40 mm',
+      quantity: c.width * c.length,
+      unitPrice: 26,
+    });
+    expect(r.lines.find((l) => l.key === 'recesses')).toMatchObject({ quantity: 1, amount: 350 });
+    expect(keys(base)).not.toContain('frame-profile');
+    expect(keys(base)).not.toContain('recesses');
+    // A price list written before sections existed charges nothing for them.
+    const older = price(c, { ...pl, frameProfilePerM2: {} }, catalog);
+    expect(older.lines.some((l) => l.key === 'frame-profile')).toBe(false);
+    // Nor does a catalog without sections.
+    const plain = price(c, pl, { ...catalog, frameProfiles: [] });
+    expect(plain.lines.some((l) => l.key === 'frame-profile')).toBe(false);
+  });
+
   it('flat roof: parapet along the perimeter', () => {
     const c = preset('modern-plaski');
     const line = price(c, pl, catalog).lines.find((l) => l.key === 'parapet')!;
@@ -201,7 +220,11 @@ describe('bill of materials', () => {
       addons: ['wzmocniona'],
     };
     const bom = billOfMaterials(c, catalog);
-    expect(bom.find((b) => b.key === 'profiles')!.label).toContain('40×40');
+    // Without sections in the catalog the reinforced frame means a thicker one.
+    const old = { ...catalog, frameProfiles: [] };
+    expect(billOfMaterials(c, old)[0]!.label).toContain('40×40');
+    expect(billOfMaterials(base, old)[0]!.label).toContain('30×30');
+    expect(billOfMaterials({ ...c, frameProfile: '40x60' }, catalog)[0]!.label).toContain('40×60');
     expect(bom.some((b) => b.key === 'gutters')).toBe(false);
     const plain = billOfMaterials({ ...c, addons: [] }, catalog);
     expect(bom[0]!.quantity).toBeGreaterThan(plain[0]!.quantity);

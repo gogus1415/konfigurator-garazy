@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import demo from './tenants/demo.json';
 import {
-  annexOuterX,
+  annexesOf,
+  annexRect,
   drawnWalls,
   elevation,
   garageMetrics,
@@ -106,7 +107,7 @@ describe('drawings', () => {
     const ridge = Math.max(...front.dims.filter((d) => d.axis === 'v').map((d) => d.to));
     expect(ridge).toBeCloseTo(garageMetrics(defaults, catalog.roof).ridgeHeight, 6);
     const withCanopy = catalog.presets.find((p) => p.id === 'garaz-wiatka')!.config;
-    const outer = annexOuterX(withCanopy)!;
+    const outer = annexRect(withCanopy, annexesOf(withCanopy)[0]!).maxX;
     const f = elevation(withCanopy, catalog, 'front').bounds;
     const b = elevation(withCanopy, catalog, 'back').bounds;
     expect(outer < 0 ? f.minX : f.maxX).toBeCloseTo(outer, 6);

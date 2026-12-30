@@ -62,5 +62,11 @@ export async function priceListFor(
 }
 
 export function toPublicTenant(t: TenantRecord): PublicTenant {
-  return { slug: t.slug, theme: t.theme, catalog: t.catalog, defaults: t.defaults };
+  return {
+    slug: t.slug,
+    contact: t.quoteSettings?.contact ?? { phone: '', hours: '' },
+    theme: t.theme,
+    catalog: t.catalog,
+    defaults: t.defaults,
+  };
 }

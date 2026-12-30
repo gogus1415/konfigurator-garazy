@@ -4,6 +4,7 @@ import { formatMoney, formatNumber, hasBlockingIssues, LANGS, loc } from '@garag
 import { STEPS, useStore, useTenant } from '../state/store';
 import { useT } from '../lib/i18n';
 import { useEstimate, useIssues } from '../lib/hooks';
+import { CallButton } from './CallButton';
 import { ICON } from './controls';
 import { ModelStep } from './steps/ModelStep';
 import { DimensionsStep } from './steps/DimensionsStep';
@@ -38,6 +39,7 @@ function Header() {
           <span className="brand__name">{tenant.theme.brandName}</span>
         )}
       </div>
+      <CallButton />
       {langs.length > 1 && (
         <div className="lang" role="group" aria-label={t('common.language')}>
           {langs.map((l) => (
@@ -89,7 +91,7 @@ function Steps() {
           data-testid={`tab-${s}`}
         >
           <span className="step-tab__n num">{i + 1}</span>
-          <span className="step-tab__label">{t(`step.${s}`)}</span>
+          <span className="step-tab__label">{t(`step.short.${s}`)}</span>
         </button>
       ))}
     </nav>
@@ -108,7 +110,7 @@ function SummaryBar() {
   const gates = config.openings.filter((o) => o.type === 'gate').length;
   const wall = tenant.catalog.colors.find((c) => c.id === config.wallColor);
   const sub = [
-    t(config.roof.type === 'gable' ? 'roof.gable' : 'roof.mono'),
+    t(`roof.${config.roof.type}`),
     wall ? (wall.code ?? loc(wall.name, lang)) : '',
     gates ? `${t('openings.gates').toLowerCase()}: ${gates}` : '',
   ]

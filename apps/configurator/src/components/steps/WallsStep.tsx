@@ -1,4 +1,4 @@
-import { WALL_INFILLS, type Wall } from '@garage/shared';
+import { annexesOf, WALL_INFILLS, type Wall } from '@garage/shared';
 import { useStore, useTenant } from '../../state/store';
 import { useT } from '../../lib/i18n';
 import { OptionCard, Segmented, Swatches } from '../controls';
@@ -15,7 +15,7 @@ export function WallsStep() {
   const walls = (['front', 'back', 'left', 'right'] as Wall[]).filter((w) => w !== config.house);
   const infills = [
     ...walls.map((w) => config.walls[w]),
-    ...(config.annex ? [config.annex.front, config.annex.back, config.annex.outer] : []),
+    ...annexesOf(config).flatMap((a) => [a.front, a.back, a.outer]),
   ];
   const hasClad = infills.includes('clad');
   const hasWalls = hasClad || infills.includes('slats');

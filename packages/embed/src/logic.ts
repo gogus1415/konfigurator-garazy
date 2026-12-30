@@ -3,7 +3,15 @@ export interface GarageMessage {
   data: Record<string, unknown>;
 }
 
-const ALLOWED = new Set(['ready', 'resize', 'fullscreen', 'inquiry_sent', 'step', 'ar_open']);
+const ALLOWED = new Set([
+  'ready',
+  'resize',
+  'fullscreen',
+  'inquiry_sent',
+  'call_clicked',
+  'step',
+  'ar_open',
+]);
 
 /** Accepts only messages sent by the configurator, with a known type. */
 export function parseMessage(raw: unknown): GarageMessage | null {

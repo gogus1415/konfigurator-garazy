@@ -3,11 +3,15 @@
   "wallPerM2": {
     "t7-poziom": 58,
     "t7-pion": 58,
-    "softline": 79
+    "softline": 79,
+    "rabek": 96,
+    "plyta": 165
   },
   "roofPerM2": {
     "dach-trapez": 62,
-    "dach-dachowka": 84
+    "dach-dachowka": 84,
+    "dach-rabek": 98,
+    "dach-plyta": 185
   },
   "finishPerM2": {
     "galvanized": 0,
@@ -62,5 +66,12 @@
     "roundTrip": true
   },
   "rounding": 10,
-  "rangeSpread": 0.08
+  "rangeSpread": 0.08,
+  "frameProfilePerM2": {
+    "30x30": 0,
+    "30x40": 14,
+    "40x40": 26,
+    "40x60": 48
+  },
+  "recessEach": 350
 }

@@ -3,6 +3,19 @@ import demo from './tenants/demo.json' with { type: 'json' };
 import demoPrices from './tenants/demo-prices.json' with { type: 'json' };
 import {
   accentForText,
+  annexesOf,
+  callPhoneSchema,
+  CORNERS,
+  cornerWalls,
+  elevation,
+  frontOverhangOf,
+  garageConfigSchema,
+  pitchOptions,
+  planBounds,
+  planView,
+  recessLimits,
+  wallPoint,
+  wallSegments,
   contrastRatio,
   decodeConfig,
   encodeConfig,
@@ -53,7 +66,7 @@ describe('demo tenant', () => {
     for (const ral of ['9010', '9006', '7016', '8017', '8019', '3011', '6005', '5010']) {
       expect(codes).toContain(`RAL ${ral}`);
     }
-    expect(catalog.colors.filter((c) => c.finish === 'wood')).toHaveLength(2);
+    expect(catalog.colors.filter((c) => c.finish === 'wood')).toHaveLength(6);
   });
 
   it('theme meets WCAG AA for text and accent button', () => {
@@ -266,5 +279,146 @@ describe('codec', () => {
     expect(decodeConfig('2abc')).toBeNull();
     expect(decodeConfig('1@@@')).toBeNull();
     expect(decodeConfig('1' + btoa('[1,2]'))).toBeNull();
+  });
+});
+
+describe('recesses, canopies and roof options', () => {
+  const errors = (c: GarageConfig) =>
+    validateConfig(c, catalog, 'pl').filter((i) => i.severity === 'error');
+  const plain: GarageConfig = { ...base, width: 6, length: 7, height: 2.5, openings: [] };
+  const recessed: GarageConfig = {
+    ...plain,
+    recesses: [{ corner: 'frontRight' as const, width: 2, depth: 1.5 }],
+  };
+
+  it('splits walls at the recess and keeps the total wall length', () => {
+    expect(wallSegments(recessed, 'front')).toEqual([
+      { s0: -3, s1: 1, setback: 0 },
+      { s0: 1, s1: 3, setback: 1.5 },
+    ]);
+    // Right wall: s runs from the front to the back.
+    expect(wallSegments(recessed, 'right')).toEqual([
+      { s0: -3.5, s1: -2, setback: 2 },
+      { s0: -2, s1: 3.5, setback: 0 },
+    ]);
+    expect(wallSegments(recessed, 'left')).toHaveLength(1);
+    // Every corner cuts the walls it belongs to at the right end.
+    for (const corner of CORNERS) {
+      const c = { ...plain, recesses: [{ corner, width: 2, depth: 1.5 }] };
+      const [end, side] = cornerWalls(corner);
+      const e = wallSegments(c, end).find((g) => g.setback)!;
+      const p = wallPoint(c, end, (e.s0 + e.s1) / 2, e.setback);
+      expect(Math.sign(p.x)).toBe(side === 'right' ? 1 : -1);
+      expect(Math.abs(p.z)).toBeCloseTo(2);
+      const d = wallSegments(c, side).find((g) => g.setback)!;
+      const q = wallPoint(c, side, (d.s0 + d.s1) / 2, d.setback);
+      expect(Math.sign(q.z)).toBe(end === 'front' ? 1 : -1);
+      expect(Math.abs(q.x)).toBeCloseTo(1);
+    }
+  });
+
+  it('places openings beside or inside the recess, never across its edge', () => {
+    const q = { wall: 'front' as const, width: 0.9, height: 1.9, sill: 0 };
+    expect(placeOpening(recessed, catalog, q, 0.9)).toBeCloseTo(0.35);
+    expect(placeOpening(recessed, catalog, q, 1.2)).toBeCloseTo(1.65);
+    expect(placeOpening(recessed, catalog, { ...q, width: 3.7 }, 0)).toBeNull();
+    const across = {
+      ...recessed,
+      openings: [
+        {
+          id: 'a',
+          type: 'door' as const,
+          model: 'drzwi',
+          wall: 'front' as const,
+          x: 1,
+          width: 0.9,
+          height: 1.9,
+        },
+      ],
+    };
+    expect(errors(across)).not.toEqual([]);
+  });
+
+  it('limits recesses so that a metre of wall stays', () => {
+    expect(recessLimits(recessed, 'frontRight')).toEqual({ width: 5, depth: 6 });
+    expect(recessLimits(recessed, 'frontLeft')).toEqual({ width: 3, depth: 6 });
+    expect(recessLimits(recessed, 'backRight')).toEqual({ width: 5, depth: 4.5 });
+    const big = {
+      ...recessed,
+      recesses: [{ corner: 'frontRight' as const, width: 5.5, depth: 2 }],
+    };
+    expect(errors(big).map((i) => i.code)).toContain('recess.frontRight');
+    // No recess where one of its walls is open.
+    expect(
+      wallSegments({ ...recessed, walls: { ...recessed.walls, right: 'open' } }, 'front'),
+    ).toHaveLength(1);
+  });
+
+  it('canopies on several sides share corners once and extend the plan', () => {
+    const open = { front: 'open', back: 'open', outer: 'open' } as const;
+    const c = {
+      ...plain,
+      annex: { side: 'left' as const, width: 2, ...open },
+      moreAnnexes: [
+        { side: 'front' as const, width: 3, ...open },
+        { side: 'left' as const, width: 4, ...open },
+      ],
+    };
+    expect(annexesOf(c)).toHaveLength(2);
+    expect(planBounds(c)).toEqual({ minX: -5, maxX: 3, minZ: -3.5, maxZ: 6.5 });
+    expect(garageMetrics(c, catalog.roof).annexFootprint).toBeCloseTo(2 * 7 + 3 * 8);
+    expect(decodeConfig(encodeConfig(c))?.moreAnnexes?.[0]).toEqual(c.moreAnnexes[0]);
+    expect(decodeConfig(encodeConfig(recessed))).toEqual(garageConfigSchema.parse(recessed));
+  });
+
+  it('a chosen pitch sets the ridge; pitches too steep for the width are marked', () => {
+    const c = { ...plain, roof: { ...plain.roof, pitch: 30 } };
+    expect(garageMetrics(c, catalog.roof).roofPitchDeg).toBeCloseTo(30);
+    expect(garageMetrics(c, catalog.roof).ridgeHeight).toBeCloseTo(2.5 + 3 * Math.tan(Math.PI / 6));
+    const wide = pitchOptions({ ...c, width: 12 }, catalog.roof);
+    expect(wide.find((p) => p.deg === 20)?.fits).toBe(true);
+    expect(wide.find((p) => p.deg === 30)?.fits).toBe(false);
+  });
+
+  it('front overhang adds roof area, except where something stands in front', () => {
+    const c = { ...plain, roof: { ...plain.roof, frontOverhang: 1 } };
+    const more =
+      garageMetrics(c, catalog.roof).roofArea - garageMetrics(plain, catalog.roof).roofArea;
+    expect(more).toBeCloseTo(
+      6 / Math.cos((garageMetrics(c, catalog.roof).roofPitchDeg * Math.PI) / 180),
+    );
+    expect(frontOverhangOf({ ...c, house: 'front' })).toBe(0);
+    expect(frontOverhangOf({ ...c, roof: { ...c.roof, type: 'flat' } })).toBe(0);
+    expect(decodeConfig(encodeConfig(c))?.roof).toEqual(c.roof);
+  });
+
+  it('felt does not go with an insulated roof', () => {
+    const c = { ...plain, roofCladding: 'dach-plyta', addons: ['filc'] };
+    expect(errors(c).map((i) => i.code)).toEqual(['rule.addonExcluded.felt']);
+  });
+
+  it('phone for customers: diallable or empty', () => {
+    expect(callPhoneSchema.parse(' +48 000 000 100 ')).toBe('+48 000 000 100');
+    expect(callPhoneSchema.parse('')).toBe('');
+    expect(callPhoneSchema.safeParse('javascript:alert(1)').success).toBe(false);
+  });
+
+  it('elevations show canopies from the front and stay finite', () => {
+    const c = {
+      ...recessed,
+      roof: { type: 'gable' as const, slope: 'back' as const, frontOverhang: 1 },
+      moreAnnexes: [
+        { side: 'back' as const, width: 2, front: 'clad', back: 'open', outer: 'slats' } as const,
+      ],
+    };
+    for (const wall of ['front', 'back', 'left', 'right'] as const) {
+      const text = JSON.stringify(elevation(c, catalog, wall));
+      expect(text).not.toMatch(/null|NaN/);
+    }
+    // The canopy behind the garage makes the side views longer; the overhang does too.
+    expect(elevation(c, catalog, 'left').bounds.minX).toBeCloseTo(-5.5);
+    expect(elevation(c, catalog, 'left').bounds.maxX).toBeCloseTo(4.5);
+    expect(elevation(c, catalog, 'right').bounds.minX).toBeCloseTo(-4.5);
+    expect(planView(c).bounds.maxY).toBeGreaterThanOrEqual(5.5);
   });
 });

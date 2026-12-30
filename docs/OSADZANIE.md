@@ -30,6 +30,7 @@ Konfigurator można osadzić tylko na domenach z listy tenanta (`tenants.allowed
 | Zdarzenie             | Kiedy                      | `detail`                                                   |
 | --------------------- | -------------------------- | ---------------------------------------------------------- |
 | `garage:ready`        | konfigurator się załadował | `{ tenant }`                                               |
+| `garage:call_clicked` | klient kliknął „Zadzwoń”   | `{ tenant }`                                               |
 | `garage:inquiry_sent` | klient wysłał zapytanie    | `{ tenant, number, width, length }` (bez danych osobowych) |
 
 Zdarzenia są wysyłane jako `CustomEvent` na `window` i na kontenerze, a jeśli strona ma `window.dataLayer` (Google Tag Manager), także jako `{ event: 'garage_inquiry_sent', ... }`.

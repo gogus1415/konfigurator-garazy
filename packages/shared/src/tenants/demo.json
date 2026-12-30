@@ -1,5 +1,9 @@
 {
   "slug": "demo",
+  "contact": {
+    "phone": "000 000 100",
+    "hours": "pn.–pt. 8–16"
+  },
   "theme": {
     "brandName": "Stalgar – demo",
     "accent": "#D9480F",
@@ -34,7 +38,7 @@
       },
       "height": {
         "min": 2,
-        "max": 3,
+        "max": 4,
         "step": 0.05,
         "default": 2.25
       }
@@ -47,7 +51,13 @@
       "minRise": 0.2,
       "maxRise": 1.3,
       "flatPitchDeg": 3,
-      "parapet": 0.2
+      "parapet": 0.2,
+      "pitches": {
+        "gable": [10, 15, 20, 25, 30],
+        "mono": [4, 6, 10, 15]
+      },
+      "maxPitchRise": 2.5,
+      "frontOverhangs": [0.5, 1]
     },
     "claddings": [
       {
@@ -81,6 +91,26 @@
         "orientation": "horizontal"
       },
       {
+        "id": "rabek",
+        "name": {
+          "pl": "Blacha na rąbek",
+          "de": "Stehfalzblech"
+        },
+        "surface": "wall",
+        "profile": "seam",
+        "orientation": "vertical"
+      },
+      {
+        "id": "plyta",
+        "name": {
+          "pl": "Płyta warstwowa (ocieplana)",
+          "de": "Sandwichpaneel (gedämmt)"
+        },
+        "surface": "wall",
+        "profile": "sandwich",
+        "orientation": "horizontal"
+      },
+      {
         "id": "dach-trapez",
         "name": {
           "pl": "Blacha trapezowa",
@@ -98,6 +128,26 @@
         },
         "surface": "roof",
         "profile": "tile",
+        "orientation": "vertical"
+      },
+      {
+        "id": "dach-rabek",
+        "name": {
+          "pl": "Blacha na rąbek",
+          "de": "Stehfalzblech"
+        },
+        "surface": "roof",
+        "profile": "seam",
+        "orientation": "vertical"
+      },
+      {
+        "id": "dach-plyta",
+        "name": {
+          "pl": "Płyta warstwowa (ocieplana)",
+          "de": "Sandwichpaneel (gedämmt)"
+        },
+        "surface": "roof",
+        "profile": "ribs",
         "orientation": "vertical"
       }
     ],
@@ -143,6 +193,16 @@
         "finish": "solid"
       },
       {
+        "id": "ral-9005",
+        "name": {
+          "pl": "Czarny",
+          "de": "Tiefschwarz"
+        },
+        "code": "RAL 9005",
+        "hex": "#0E0E10",
+        "finish": "solid"
+      },
+      {
         "id": "ral-8017",
         "name": {
           "pl": "Brąz czekoladowy",
@@ -160,6 +220,16 @@
         },
         "code": "RAL 8019",
         "hex": "#403A3A",
+        "finish": "solid"
+      },
+      {
+        "id": "ral-8004",
+        "name": {
+          "pl": "Ceglasty",
+          "de": "Kupferbraun"
+        },
+        "code": "RAL 8004",
+        "hex": "#8D4931",
         "finish": "solid"
       },
       {
@@ -183,6 +253,16 @@
         "finish": "solid"
       },
       {
+        "id": "ral-6029",
+        "name": {
+          "pl": "Zielony miętowy",
+          "de": "Minzgrün"
+        },
+        "code": "RAL 6029",
+        "hex": "#006F3D",
+        "finish": "solid"
+      },
+      {
         "id": "ral-5010",
         "name": {
           "pl": "Niebieski goryczki",
@@ -190,6 +270,16 @@
         },
         "code": "RAL 5010",
         "hex": "#0E4C84",
+        "finish": "solid"
+      },
+      {
+        "id": "ral-1002",
+        "name": {
+          "pl": "Piaskowy",
+          "de": "Sandgelb"
+        },
+        "code": "RAL 1002",
+        "hex": "#D2B773",
         "finish": "solid"
       },
       {
@@ -212,6 +302,50 @@
         "code": null,
         "hex": "#6E4B33",
         "grainHex": "#3B2617",
+        "finish": "wood"
+      },
+      {
+        "id": "jasny-dab",
+        "name": {
+          "pl": "Jasny dąb",
+          "de": "Eiche hell"
+        },
+        "code": null,
+        "hex": "#C49A66",
+        "grainHex": "#8A6439",
+        "finish": "wood"
+      },
+      {
+        "id": "winchester",
+        "name": {
+          "pl": "Winchester",
+          "de": "Winchester"
+        },
+        "code": null,
+        "hex": "#9C7B58",
+        "grainHex": "#5E432B",
+        "finish": "wood"
+      },
+      {
+        "id": "ciemny-orzech",
+        "name": {
+          "pl": "Ciemny orzech",
+          "de": "Nussbaum dunkel"
+        },
+        "code": null,
+        "hex": "#4A3226",
+        "grainHex": "#24170F",
+        "finish": "wood"
+      },
+      {
+        "id": "grafit-drewno",
+        "name": {
+          "pl": "Drewno grafitowe",
+          "de": "Holz graphit"
+        },
+        "code": null,
+        "hex": "#4A4E51",
+        "grainHex": "#26292B",
         "finish": "wood"
       }
     ],
@@ -264,6 +398,14 @@
           {
             "width": 3.0,
             "height": 2.25
+          },
+          {
+            "width": 3.0,
+            "height": 2.5
+          },
+          {
+            "width": 3.5,
+            "height": 2.75
           }
         ],
         "sill": 0
@@ -292,6 +434,22 @@
           {
             "width": 4.0,
             "height": 2.25
+          },
+          {
+            "width": 3.0,
+            "height": 2.5
+          },
+          {
+            "width": 3.5,
+            "height": 2.5
+          },
+          {
+            "width": 4.0,
+            "height": 3.0
+          },
+          {
+            "width": 5.0,
+            "height": 2.5
           }
         ],
         "sill": 0
@@ -422,8 +580,8 @@
           "de": "Verstärkte Konstruktion"
         },
         "description": {
-          "pl": "Profil 40×40 zamiast 30×30, gęstszy rozstaw.",
-          "de": "Profil 40×40 statt 30×30, engerer Abstand."
+          "pl": "Gęstszy rozstaw profili, np. na duży śnieg.",
+          "de": "Engerer Profilabstand, z. B. bei hoher Schneelast."
         }
       },
       {
@@ -473,6 +631,16 @@
         }
       },
       {
+        "kind": "addonExcludedByCladding",
+        "addonKind": "felt",
+        "claddings": ["dach-plyta"],
+        "severity": "error",
+        "message": {
+          "pl": "Płyta warstwowa na dachu jest już ocieplona i filcu nie potrzebuje. Odznacz filc.",
+          "de": "Das Sandwichpaneel auf dem Dach ist bereits gedämmt. Entfernen Sie das Antikondensvlies."
+        }
+      },
+      {
         "kind": "areaNotice",
         "maxArea": 35,
         "severity": "info",
@@ -509,7 +677,8 @@
         "max": 5,
         "step": 0.25,
         "default": 2.5
-      }
+      },
+      "maxCount": 3
     },
     "presets": [
       {
@@ -729,6 +898,150 @@
           "house": null,
           "openingColor": "ral-7016",
           "slatColor": null
+        }
+      },
+      {
+        "id": "rabek-okap",
+        "product": "garage",
+        "name": {
+          "pl": "Czarny na rąbek",
+          "de": "Schwarz mit Stehfalz"
+        },
+        "description": {
+          "pl": "Stromy dach wysunięty nad wjazd.",
+          "de": "Steiles Dach mit Überstand über der Einfahrt."
+        },
+        "config": {
+          "product": "garage",
+          "walls": {
+            "front": "clad",
+            "back": "clad",
+            "left": "clad",
+            "right": "clad"
+          },
+          "annex": null,
+          "house": null,
+          "openingColor": "jasny-dab",
+          "slatColor": null,
+          "addons": ["rynny"],
+          "width": 4,
+          "length": 6,
+          "height": 2.75,
+          "roof": {
+            "type": "gable",
+            "slope": "back",
+            "pitch": 30,
+            "frontOverhang": 1
+          },
+          "wallCladding": "rabek",
+          "roofCladding": "dach-rabek",
+          "wallColor": "ral-9005",
+          "roofColor": "ral-9005",
+          "trimColor": "ral-9005",
+          "openings": [
+            {
+              "id": "o1",
+              "type": "gate",
+              "model": "brama-segmentowa",
+              "wall": "front",
+              "x": 0,
+              "width": 3.0,
+              "height": 2.5
+            },
+            {
+              "id": "o2",
+              "type": "door",
+              "model": "drzwi",
+              "wall": "right",
+              "x": 1.4,
+              "width": 0.9,
+              "height": 1.9
+            },
+            {
+              "id": "o3",
+              "type": "window",
+              "model": "okno-pionowe",
+              "wall": "right",
+              "x": -0.5,
+              "width": 0.5,
+              "height": 1.4
+            }
+          ]
+        }
+      },
+      {
+        "id": "ocieplany-wneka",
+        "product": "garage",
+        "name": {
+          "pl": "Ocieplany z wnęką",
+          "de": "Gedämmt mit Aussparung"
+        },
+        "description": {
+          "pl": "Płyta warstwowa, zadaszone wejście z boku.",
+          "de": "Sandwichpaneele, überdachter Seiteneingang."
+        },
+        "config": {
+          "product": "garage",
+          "walls": {
+            "front": "clad",
+            "back": "clad",
+            "left": "clad",
+            "right": "clad"
+          },
+          "annex": null,
+          "house": null,
+          "openingColor": "winchester",
+          "slatColor": null,
+          "addons": ["rynny"],
+          "width": 6.5,
+          "length": 7,
+          "height": 2.75,
+          "roof": {
+            "type": "mono",
+            "slope": "back"
+          },
+          "wallCladding": "plyta",
+          "roofCladding": "dach-plyta",
+          "wallColor": "ral-7016",
+          "roofColor": "ral-7016",
+          "trimColor": "ral-9005",
+          "frameProfile": "40x40",
+          "recesses": [
+            {
+              "corner": "frontRight",
+              "width": 2,
+              "depth": 2
+            }
+          ],
+          "openings": [
+            {
+              "id": "o1",
+              "type": "gate",
+              "model": "brama-segmentowa",
+              "wall": "front",
+              "x": -1.0,
+              "width": 4.0,
+              "height": 2.25
+            },
+            {
+              "id": "o2",
+              "type": "door",
+              "model": "drzwi",
+              "wall": "front",
+              "x": 2.25,
+              "width": 0.9,
+              "height": 1.9
+            },
+            {
+              "id": "o3",
+              "type": "window",
+              "model": "okno",
+              "wall": "left",
+              "x": 0,
+              "width": 1.2,
+              "height": 0.8
+            }
+          ]
         }
       },
       {
@@ -1148,6 +1461,52 @@
           "openingColor": null,
           "slatColor": null
         }
+      }
+    ],
+    "recess": {
+      "size": {
+        "min": 0.75,
+        "max": 4,
+        "step": 0.25,
+        "default": 1.5
+      }
+    },
+    "frameProfiles": [
+      {
+        "id": "30x30",
+        "name": {
+          "pl": "30×30 mm",
+          "de": "30×30 mm"
+        },
+        "width": 30,
+        "height": 30
+      },
+      {
+        "id": "30x40",
+        "name": {
+          "pl": "30×40 mm",
+          "de": "30×40 mm"
+        },
+        "width": 30,
+        "height": 40
+      },
+      {
+        "id": "40x40",
+        "name": {
+          "pl": "40×40 mm",
+          "de": "40×40 mm"
+        },
+        "width": 40,
+        "height": 40
+      },
+      {
+        "id": "40x60",
+        "name": {
+          "pl": "40×60 mm",
+          "de": "40×60 mm"
+        },
+        "width": 40,
+        "height": 60
       }
     ]
   },

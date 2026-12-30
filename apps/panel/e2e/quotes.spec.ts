@@ -26,6 +26,7 @@ test('logo, offer with a final price, PDF and order', async ({ page }) => {
     .setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(LOGO) });
   await expect(page.getByAltText('Podgląd logo')).toBeVisible();
   await page.fill('#s-accent', '#1d5fa8');
+  await page.fill('#s-call', '+48 000 000 200');
   await page.getByRole('button', { name: 'Zapisz' }).click();
   await expect(page.getByText('Zapisano')).toBeVisible();
   await expect(page.locator('.topbar__logo')).toBeVisible();

@@ -5,6 +5,7 @@ import { useStore, useTenant, type StepId } from '../../state/store';
 import { useT } from '../../lib/i18n';
 import { useEstimate, useIssues } from '../../lib/hooks';
 import { shareLink } from '../../lib/url';
+import { CallNote } from '../CallButton';
 import { ICON } from '../controls';
 
 function stepForIssue(code: string, openingId?: string): StepId {
@@ -105,6 +106,8 @@ export function SummaryStep() {
         <Info {...ICON} aria-hidden />
         <p>{loc(tenant.catalog.texts.permitInfo)}</p>
       </div>
+
+      <CallNote />
 
       <section className="section">
         <div className="btn-row">

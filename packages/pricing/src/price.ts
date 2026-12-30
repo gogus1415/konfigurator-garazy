@@ -1,4 +1,10 @@
-import { garageMetrics, type Catalog, type GarageConfig, type PriceList } from '@garage/shared';
+import {
+  garageMetrics,
+  recessesOf,
+  type Catalog,
+  type GarageConfig,
+  type PriceList,
+} from '@garage/shared';
 import { estimateDistanceKm } from './distance.js';
 
 export type LineCategory = 'frame' | 'cladding' | 'openings' | 'addons' | 'transport';
@@ -80,11 +86,35 @@ export function price(
     unit: 'm²',
     unitPrice: priceList.framePerM2,
   });
+  const profile =
+    catalog.frameProfiles.find((p) => p.id === config.frameProfile) ?? catalog.frameProfiles[0];
+  const profilePrice = profile ? (priceList.frameProfilePerM2[profile.id] ?? 0) : 0;
+  if (profile && profilePrice > 0) {
+    add({
+      key: 'frame-profile',
+      category: 'frame',
+      label: `Profil konstrukcji ${profile.name.pl}`,
+      quantity: m.footprint,
+      unit: 'm²',
+      unitPrice: profilePrice,
+    });
+  }
+  const recesses = recessesOf(config).length;
+  if (recesses > 0) {
+    add({
+      key: 'recesses',
+      category: 'frame',
+      label: 'Wnęki w narożnikach',
+      quantity: recesses,
+      unit: 'szt.',
+      unitPrice: priceList.recessEach,
+    });
+  }
   if (m.annexFootprint > 0) {
     add({
       key: 'annex',
       category: 'frame',
-      label: 'Konstrukcja wiaty bocznej',
+      label: 'Konstrukcja wiaty',
       quantity: m.annexFootprint,
       unit: 'm²',
       unitPrice: priceList.annexFramePerM2,
@@ -227,6 +257,9 @@ export function billOfMaterials(config: GarageConfig, catalog: Catalog): BomLine
   const gutters = config.addons.some(
     (id) => catalog.addons.find((a) => a.id === id)?.kind === 'gutters',
   );
+  const profile =
+    catalog.frameProfiles.find((p) => p.id === config.frameProfile) ?? catalog.frameProfiles[0];
+  const section = profile ? `${profile.width}×${profile.height}` : reinforced ? '40×40' : '30×30';
   const spacing = reinforced ? 0.8 : 1.1;
   const slopes = config.roof.type === 'gable' ? 2 : 1;
   const slopeLen = m.roofArea / m.eavesLength;
@@ -246,7 +279,7 @@ export function billOfMaterials(config: GarageConfig, catalog: Catalog): BomLine
   const bom: BomLine[] = [
     {
       key: 'profiles',
-      label: `Profile stalowe ${reinforced ? '40×40' : '30×30'}`,
+      label: `Profile stalowe ${section}`,
       quantity: r2(profiles * 1.05),
       unit: 'm',
       estimate: true,
