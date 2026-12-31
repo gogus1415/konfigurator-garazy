@@ -13,11 +13,18 @@ test('company tries the configurator under its own name and enters the demo pane
   const mobile = test.info().project.name === 'mobile';
   await page.goto('/dla-firm');
   await expect(page.locator('#p-setup')).toHaveText('300 zł netto');
-  await expect(page.locator('#p-monthly')).toHaveText('od 400 zł netto miesięcznie');
-  await expect(page.locator('#p-free')).toContainText('za 0 zł dla pierwszych 5 firm');
+  await expect(page.locator('#p-monthly')).toHaveText('od 400 zł netto');
+  await expect(page.locator('#p-free')).toContainText('0 zł');
+  await expect(page.locator('#p-free')).toContainText('Dla pierwszych 5 firm');
   await expect(page.locator('.contact__phone')).toHaveAttribute('href', 'tel:603197643');
 
-  await expect(page.locator('#film')).toBeHidden();
+  // Without a film the picture stands in for it.
+  await expect(page.locator('#film-video')).toBeHidden();
+  await expect(page.locator('#ar-img')).toBeVisible();
+  const offer = page.getByRole('link', { name: 'Otwórz przykładową ofertę' });
+  const pdf = await page.request.get((await offer.getAttribute('href'))!);
+  expect(pdf.headers()['content-type']).toBe('application/pdf');
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
 
   await page.getByRole('button', { name: 'Wiatowisko' }).click();
   if (mobile) await page.getByRole('button', { name: 'Uruchom konfigurator' }).click();

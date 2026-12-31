@@ -3,11 +3,12 @@
 //   node apps/site/images.mjs
 // Playwright comes from the panel's dev dependencies, sharp from the API, pdftoppm from poppler.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { yard } from './yard.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { chromium } = createRequire(path.join(root, 'apps/panel/package.json'))('@playwright/test');
@@ -63,6 +64,21 @@ for (const [tab, preset, name] of [
   const png = await desk.screenshot({ clip: { x: 0, y: 110, width: 800, height: 525 } });
   await save(png, name, 640, 420);
 }
+/* A garage placed on a yard with the real photo tool. */
+const placed = await open({ width: 1280, height: 900 }, 1);
+await placed.getByTestId('open-photo').click();
+const plot = path.join(tmp, 'plot.jpg');
+await sharp(Buffer.from(yard())).jpeg({ quality: 92 }).toFile(plot);
+await placed.getByTestId('photo-input').setInputFiles(plot);
+await placed.getByTestId('photo-area').waitFor();
+await placed.getByLabel('Obrót').fill('35');
+await placed.waitForTimeout(1500);
+const [download] = await Promise.all([
+  placed.waitForEvent('download'),
+  placed.getByText('Pobierz PNG').click(),
+]);
+await save(await download.path(), 'dzialka', 720, 960);
+
 const phone = await open({ width: 390, height: 844 }, 2);
 await save(await phone.screenshot(), 'konfigurator-telefon', 780, 960);
 
@@ -112,13 +128,16 @@ await panel
   .evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 90));
 await shot('wycena');
 
-/* The first page and the drawing of an offer side by side. */
-const quote = await panel.evaluate(async () => {
-  const r = await fetch('/api/panel/quotes?status=ordered', { headers: { 'x-garage': '1' } });
-  return (await r.json()).items.sort((a, b) => b.gross - a.gross)[0].id;
-});
-const pdf = await panel.request.get(`${base}/api/panel/quotes/${quote}/pdf`);
-writeFileSync(path.join(tmp, 'o.pdf'), await pdf.body());
+/* A sample offer made in the panel, with 3D pictures: the PDF itself, its first page and drawing. */
+await panel.getByTestId('create-quote').click();
+await panel.getByRole('button', { name: 'Montaż' }).click();
+await panel.getByText('Zapisano', { exact: true }).waitFor();
+const [offer] = await Promise.all([
+  panel.waitForEvent('download'),
+  panel.getByRole('button', { name: 'Pobierz PDF' }).click(),
+]);
+await offer.saveAs(path.join(tmp, 'o.pdf'));
+copyFileSync(path.join(tmp, 'o.pdf'), path.join(root, 'apps/site/src/przykladowa-oferta.pdf'));
 execFileSync('pdftoppm', ['-r', '110', '-png', path.join(tmp, 'o.pdf'), path.join(tmp, 'p')]);
 const pages = execFileSync('ls', [tmp], { encoding: 'utf8' })
   .split('\n')
@@ -129,7 +148,7 @@ const sheet = (f) =>
     .extend({ top: 1, bottom: 1, left: 1, right: 1, background: '#C9CDD2' })
     .png()
     .toBuffer();
-const two = await Promise.all([sheet(pages[0]), sheet(pages[1])]);
+const two = await Promise.all([sheet(pages[0]), sheet(pages[2])]);
 const h = 750;
 const crop = await Promise.all(
   two.map((b) =>

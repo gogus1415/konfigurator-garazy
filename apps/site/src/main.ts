@@ -8,13 +8,14 @@ import blachotka from './img/logo-blachotka.svg?raw';
 import garaznik from './img/logo-garaznik.svg?raw';
 import modrogar from './img/logo-modrogar.svg?raw';
 import wiatowisko from './img/logo-wiatowisko.svg?raw';
+import offer from './przykladowa-oferta.pdf';
 
 /** Filled in by the API (see publicSite in apps/api/src/routes/site.ts). */
 interface SiteData {
   phone?: string;
   hours?: string;
   company?: string;
-  /** Address of the AR film; the section stays hidden without it. */
+  /** Address of the AR film; a picture stands there without it. */
   film?: string | null;
   pricing?: {
     setup: number | null;
@@ -49,6 +50,7 @@ if (site.phone) {
   for (const el of all('[data-phone-box]')) el.hidden = false;
   show($('c-hours'), site.hours ?? '');
 }
+for (const a of all<HTMLAnchorElement>('[data-offer]')) a.href = offer;
 if (site.company) for (const el of all('[data-company]')) el.textContent = site.company;
 if (site.pricing) {
   const { setup, monthly, monthlyFrom, net, freeMonths, freeFor, note } = site.pricing;
@@ -57,17 +59,16 @@ if (site.pricing) {
   for (const el of all('[data-pricing]')) el.hidden = false;
   if (setup === null) all('[data-setup]').forEach((el) => el.remove());
   else $('p-setup').textContent = `${zl(setup)}${vat}`;
-  $('p-monthly').textContent = `${monthlyFrom ? 'od ' : ''}${zl(monthly)}${vat} miesięcznie`;
-  const free =
-    freeMonths === 1
-      ? 'Pierwszy miesiąc abonamentu za 0 zł'
-      : freeMonths > 1
-        ? `Darmowe miesiące abonamentu na start: ${freeMonths}`
-        : '';
-  const who = freeFor
-    ? ` dla pierwszych ${freeFor} firm, w zamian za opinię i zgodę na pokazanie firmy jako przykładu`
-    : '';
-  show($('p-free'), free && `${free}${who}.`);
+  $('p-monthly').textContent = `${monthlyFrom ? 'od ' : ''}${zl(monthly)}${vat}`;
+  if (freeMonths > 0) {
+    $('p-free').hidden = false;
+    $('p-free-label').textContent =
+      freeMonths === 1 ? 'Pierwszy miesiąc' : `Darmowe miesiące: ${freeMonths}`;
+    $('p-free-for').textContent = freeFor
+      ? `Dla pierwszych ${freeFor} firm, w zamian za opinię i zgodę na pokazanie firmy jako przykładu.`
+      : 'Sprawdzasz konfigurator bez opłaty miesięcznej.';
+    $('p-monthly-label').textContent = 'Potem co miesiąc';
+  }
   show($('p-note'), note);
 }
 
@@ -288,7 +289,8 @@ if (site.film) {
   const video = $<HTMLVideoElement>('film-video');
   // The fragment makes iPhones show the first frame instead of an empty box.
   video.src = `${site.film}#t=0.1`;
-  $('film').hidden = false;
+  video.hidden = false;
+  $('ar-img').hidden = true;
   // Plays silently while on screen, unless the visitor prefers no motion or paused it.
   if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     let ours = false;

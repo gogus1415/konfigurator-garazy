@@ -174,7 +174,7 @@ function FilmForm() {
       <p className="muted">
         {url
           ? 'Film jest na stronie. Nowy plik go zastąpi.'
-          : 'Miejsce na film pojawi się na stronie, gdy go tu dodasz.'}
+          : 'Teraz jest tam obrazek. Film go zastąpi, gdy go tu dodasz.'}
       </p>
       {url && <video className="film" src={url} controls muted playsInline preload="metadata" />}
       <div className="field">
