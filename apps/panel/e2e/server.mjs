@@ -29,6 +29,8 @@ const env = {
   PUBLIC_URL: 'http://127.0.0.1:8790',
   COOKIE_SECURE: 'false',
   INQUIRY_RATE_LIMIT: '100',
+  // The whole suite signs in from one address more often than a person would.
+  LOGIN_RATE_LIMIT: '100',
 };
 const run = (file, args = [], extra = {}) =>
   execFileSync('node', [path.join(api, 'dist', file), ...args], {

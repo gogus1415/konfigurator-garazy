@@ -106,7 +106,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
 
   app.post(
     '/api/panel/auth/login',
-    { config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } },
+    { config: { rateLimit: { max: env.LOGIN_RATE_LIMIT, timeWindow: '15 minutes' } } },
     async (req, reply) => {
       const body = loginBody.safeParse(req.body);
       if (!body.success) return reply.code(400).send({ error: 'invalid' });
