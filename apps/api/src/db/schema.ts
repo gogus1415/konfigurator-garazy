@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   bigserial,
+  date,
   boolean,
   index,
   integer,
@@ -23,6 +24,9 @@ import type {
   QuoteSettings,
   QuoteStatus,
   Theme,
+  DayPart,
+  MeetingKind,
+  SiteSettings,
 } from '@garage/shared';
 
 const created = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -300,4 +304,35 @@ export const files = pgTable(
     createdAt: created(),
   },
   (t) => [index('files_inquiry_idx').on(t.inquiryId), index('files_quote_idx').on(t.quoteId)],
+);
+
+/** Settings of the page for companies; always one row (id 1). */
+export const siteSettings = pgTable('site_settings', {
+  id: integer('id').primaryKey(),
+  data: jsonb('data').$type<SiteSettings>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Companies asking for a call or a meeting on the page for companies. */
+export const leads = pgTable(
+  'leads',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    company: text('company').notNull().default(''),
+    phone: text('phone').notNull(),
+    email: text('email').notNull().default(''),
+    kind: text('kind').$type<MeetingKind>().notNull(),
+    day: date('day'),
+    part: text('part').$type<DayPart>().notNull(),
+    message: text('message').notNull().default(''),
+    /** Wording of the consent to later sales calls, given at `createdAt`; null = not given. */
+    consent: text('consent'),
+    /** Same for the offer sent by e-mail. */
+    emailConsent: text('email_consent'),
+    /** Set once the owner has got back to them. */
+    doneAt: timestamp('done_at', { withTimezone: true }),
+    createdAt: created(),
+  },
+  (t) => [index('leads_created_idx').on(t.createdAt)],
 );

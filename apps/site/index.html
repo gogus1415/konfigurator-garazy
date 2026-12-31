@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Konfigurator 3D dla producentów garaży blaszanych – zlozgaraz</title>
+    <meta
+      name="description"
+      content="Klient składa garaż, wiatę lub kojec w 3D na Twojej stronie, a Ty dostajesz gotowe zapytanie, wycenę i ofertę PDF. Zobacz konfigurator ze swoim logo i wejdź do panelu demo."
+    />
+    <link rel="canonical" href="https://zlozgaraz.pl/dla-firm" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pl_PL" />
+    <meta property="og:url" content="https://zlozgaraz.pl/dla-firm" />
+    <meta property="og:title" content="Konfigurator 3D dla producentów garaży blaszanych" />
+    <meta
+      property="og:description"
+      content="Zobacz, jak wyglądałby na stronie Twojej firmy: z Twoją nazwą, kolorem i logo."
+    />
+    <meta property="og:image" content="https://zlozgaraz.pl/dla-firm/podglad.jpg" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 28V13L16 5l12 8v15z' fill='none' stroke='%231e2226' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M10 28v-9h12v9' fill='none' stroke='%231e2226' stroke-width='2.5'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script id="site-data" type="application/json">
+      {}
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#kontakt">Przejdź do formularza</a>
+    <header class="top">
+      <div class="wrap top__in">
+        <a class="logo" href="/dla-firm">
+          <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+            <path d="M4 28V13L16 5l12 8v15z" />
+            <path d="M10 28v-9h12v9" />
+          </svg>
+          zlozgaraz
+        </a>
+        <nav class="top__nav" aria-label="Na tej stronie">
+          <a href="#panel">Panel</a>
+          <a href="#oferta">Produkty</a>
+          <a href="#cena" data-pricing hidden>Cena</a>
+          <a href="#pytania">Pytania</a>
+        </nav>
+        <a class="top__phone num" data-phone hidden></a>
+        <a class="btn btn--dark top__cta" href="#kontakt">Umów rozmowę</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero wrap">
+        <h1>Klient sam składa garaż na Twojej stronie. Ty dostajesz gotowe zapytanie.</h1>
+        <p class="lead">
+          Konfigurator 3D dla producentów garaży, wiat i kojców. Wpisz nazwę swojej firmy i zobacz,
+          jak wyglądałby u Ciebie.
+        </p>
+
+        <form class="brand" id="brand" aria-label="Wygląd konfiguratora">
+          <div class="brand__name">
+            <label for="b-name">Nazwa Twojej firmy</label>
+            <input
+              id="b-name"
+              maxlength="40"
+              autocomplete="organization"
+              placeholder="Wpisz nazwę"
+            />
+          </div>
+          <fieldset class="brand__colors">
+            <legend>Kolor firmowy</legend>
+            <div class="swatches">
+              <label title="Pomarańczowy"
+                ><input type="radio" name="color" value="#D9480F" checked /><span
+                  style="background: #d9480f"
+                ></span
+                ><b class="sr">Pomarańczowy</b></label
+              >
+              <label title="Czerwony"
+                ><input type="radio" name="color" value="#B3121D" /><span
+                  style="background: #b3121d"
+                ></span
+                ><b class="sr">Czerwony</b></label
+              >
+              <label title="Niebieski"
+                ><input type="radio" name="color" value="#13447C" /><span
+                  style="background: #13447c"
+                ></span
+                ><b class="sr">Niebieski</b></label
+              >
+              <label title="Zielony"
+                ><input type="radio" name="color" value="#1F6B3A" /><span
+                  style="background: #1f6b3a"
+                ></span
+                ><b class="sr">Zielony</b></label
+              >
+              <label title="Grafitowy"
+                ><input type="radio" name="color" value="#383E42" /><span
+                  style="background: #383e42"
+                ></span
+                ><b class="sr">Grafitowy</b></label
+              >
+              <label class="swatches__own"
+                ><input id="b-own" type="color" value="#d9480f" />Inny</label
+              >
+            </div>
+          </fieldset>
+          <div class="brand__logo">
+            <span class="label" id="b-logo-label">Logo</span>
+            <input
+              class="sr"
+              id="b-logo"
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
+              aria-labelledby="b-logo-label b-logo-btn"
+            />
+            <label class="btn" for="b-logo" id="b-logo-btn">Wgraj logo</label>
+          </div>
+          <div class="brand__samples" role="group" aria-labelledby="h-samples">
+            <span class="label" id="h-samples">Albo wybierz przykład (marki wymyślone)</span>
+            <div>
+              <button class="btn" type="button" data-sample="modrogar">
+                <img src="/src/img/logo-modrogar.svg" alt="Modrogar" /></button
+              ><button class="btn" type="button" data-sample="blachotka">
+                <img src="/src/img/logo-blachotka.svg" alt="Blachotka" /></button
+              ><button class="btn" type="button" data-sample="wiatowisko">
+                <img src="/src/img/logo-wiatowisko.svg" alt="Wiatowisko" /></button
+              ><button class="btn" type="button" data-sample="garaznik">
+                <img src="/src/img/logo-garaznik.svg" alt="Garażnik" />
+              </button>
+            </div>
+          </div>
+          <p class="error brand__error" id="b-error" role="alert" hidden></p>
+        </form>
+
+        <div class="mock" id="mock">
+          <div class="mock__bar">
+            <span class="mock__brand"><span id="m-name">Twoja firma</span></span>
+            <span class="mock__nav" aria-hidden="true">
+              <span>Oferta</span><span>Realizacje</span><span class="is-on">Skonfiguruj garaż</span
+              ><span>Kontakt</span>
+            </span>
+            <button class="btn mock__close" id="m-close" type="button">Zamknij</button>
+          </div>
+          <div class="mock__view" id="m-view">
+            <picture>
+              <source
+                media="(max-width: 899px)"
+                srcset="/src/img/konfigurator-telefon.webp"
+                width="780"
+                height="960"
+              />
+              <img
+                src="/src/img/konfigurator.webp"
+                width="1280"
+                height="720"
+                alt="Konfigurator: garaż w 3D po lewej, wybór modelu i wymiarów po prawej"
+                fetchpriority="high"
+              />
+            </picture>
+            <button class="btn btn--primary mock__start" id="m-start" type="button">
+              Uruchom konfigurator
+            </button>
+          </div>
+        </div>
+        <p class="hint">
+          To działający konfigurator, nie film. Wyślij z niego zapytanie na przykładowe dane, a
+          potem
+          <button class="link" type="button" data-demo>znajdź je w panelu demo</button>.
+        </p>
+      </section>
+
+      <section class="wrap ready" aria-labelledby="h-ready">
+        <h2 id="h-ready">Gotowy produkt, tylko w Twoich barwach</h2>
+        <p class="lead">
+          Konfigurator już działa, nie zamawiasz programu od zera. Ustawiamy logo, kolory i wygląd
+          pod Twoją firmę. Tak wygląda u czterech przykładowych, wymyślonych marek.
+        </p>
+        <ul class="ready__list">
+          <li>
+            <img
+              src="/src/img/marka-modrogar.webp"
+              width="1000"
+              height="616"
+              loading="lazy"
+              alt="Konfigurator marki Modrogar: niebieski, garaż z dachem płaskim"
+            />
+          </li>
+          <li>
+            <img
+              src="/src/img/marka-blachotka.webp"
+              width="1000"
+              height="616"
+              loading="lazy"
+              alt="Konfigurator marki Blachotka: czerwony, garaż w kolorze drewna"
+            />
+          </li>
+          <li>
+            <img
+              src="/src/img/marka-wiatowisko.webp"
+              width="1000"
+              height="616"
+              loading="lazy"
+              alt="Konfigurator marki Wiatowisko: zielony, wiata na dwa auta"
+            />
+          </li>
+          <li>
+            <img
+              src="/src/img/marka-garaznik.webp"
+              width="1000"
+              height="616"
+              loading="lazy"
+              alt="Konfigurator marki Garażnik: grafitowy, garaż z wiatą boczną"
+            />
+          </li>
+        </ul>
+      </section>
+
+      <section class="wrap flow" id="panel" aria-labelledby="h-flow">
+        <h2 id="h-flow">Co dzieje się, gdy klient kliknie „Wyślij zapytanie”</h2>
+        <ol class="flow__list">
+          <li>
+            <div>
+              <h3>Zapytanie trafia do Twojego panelu</h3>
+              <p>
+                Widzisz wymiary, dach, kolory, bramy i dodatki, model 3D, telefon i kod pocztowy
+                klienta. Nie musisz dopytywać o podstawy.
+              </p>
+            </div>
+            <img
+              src="/src/img/zapytanie.webp"
+              width="1200"
+              height="750"
+              loading="lazy"
+              alt="Zapytanie w panelu: dane klienta, model 3D i specyfikacja garażu"
+            />
+          </li>
+          <li>
+            <div>
+              <h3>Panel liczy cenę z Twojego cennika</h3>
+              <p>
+                Konstrukcja, blacha, bramy, dodatki i transport są rozpisane osobno. Możesz dodać
+                korektę albo rabat. To Ty decydujesz, czy klient zobaczy orientacyjną cenę.
+              </p>
+            </div>
+            <img
+              src="/src/img/wycena.webp"
+              width="1200"
+              height="750"
+              loading="lazy"
+              alt="Wycena w panelu z rozbiciem na pozycje"
+            />
+          </li>
+          <li>
+            <div>
+              <h3>Wysyłasz ofertę PDF ze swoim logo</h3>
+              <p>
+                Pozycje wypełniają się z zapytania. W dokumencie jest zdjęcie 3D, rysunek z
+                wymiarami i miejsce na podpis klienta.
+              </p>
+            </div>
+            <img
+              class="flow__paper"
+              src="/src/img/oferta.webp"
+              width="1200"
+              height="750"
+              loading="lazy"
+              alt="Dwie strony oferty PDF: pozycje z cenami i rysunek z wymiarami"
+            />
+          </li>
+          <li>
+            <div>
+              <h3>Zapisujesz zamówienie i masz historię klienta</h3>
+              <p>
+                Baza klientów powstaje sama z zapytań i ofert. Na stronie startowej widzisz, ile
+                zapytań zamieniło się w zamówienia i ile były warte.
+              </p>
+            </div>
+            <img
+              src="/src/img/start.webp"
+              width="1200"
+              height="750"
+              loading="lazy"
+              alt="Strona startowa panelu: liczba zapytań, ofert i zamówień oraz wykres"
+            />
+          </li>
+        </ol>
+      </section>
+
+      <section class="try" aria-labelledby="h-try">
+        <div class="wrap try__in">
+          <div>
+            <h2 id="h-try">Wejdź do panelu i sprawdź sam</h2>
+            <p>
+              Bez hasła i rejestracji. Dostajesz własną kopię przykładowych danych, której nikt inny
+              nie widzi. Znika po wylogowaniu, najpóźniej po 24 godzinach.
+            </p>
+          </div>
+          <div>
+            <button class="btn btn--primary btn--big" type="button" data-demo>
+              Otwórz panel demo
+            </button>
+            <p class="error" id="demo-error" role="alert" hidden></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap" id="oferta" aria-labelledby="h-offer">
+        <h2 id="h-offer">Zmienimy to, co u Ciebie jest inne</h2>
+        <p class="lead">
+          Produkty i elementy można dodać lub zmienić, a wykonanie techniczne dopasować do tego, jak
+          produkujesz. Garaże, wiaty i kojce z demo są punktem wyjścia.
+        </p>
+        <ul class="models">
+          <li>
+            <img src="/src/img/m-modern.webp" width="640" height="420" loading="lazy" alt="" />Garaż
+            z dachem płaskim
+          </li>
+          <li>
+            <img src="/src/img/m-wiatka.webp" width="640" height="420" loading="lazy" alt="" />Garaż
+            z wiatą boczną
+          </li>
+          <li>
+            <img src="/src/img/m-wiata.webp" width="640" height="420" loading="lazy" alt="" />Wiata
+            na dwa auta
+          </li>
+          <li>
+            <img src="/src/img/m-kojec.webp" width="640" height="420" loading="lazy" alt="" />Kojec
+            dla psa
+          </li>
+        </ul>
+        <div class="cols">
+          <div>
+            <h3>Co klient ustawia sam</h3>
+            <ul class="plain">
+              <li>szerokość, długość, wysokość i kąt dachu</li>
+              <li>rodzaj blachy i kolor ścian, dachu oraz obróbek</li>
+              <li>bramy, drzwi i okna, przesuwane po ścianie</li>
+              <li>wiaty, wnęki, rynny, filc, kotwienie i inne dodatki</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Co dopasowuję do Twojej firmy</h3>
+            <ul class="plain">
+              <li>modele, zakresy wymiarów, blachy i kolory</li>
+              <li>nowe produkty i elementy, których nie ma w demo</li>
+              <li>profile, konstrukcję i zasady, czego nie da się wykonać</li>
+              <li>cennik, transport, logo i teksty</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Co przekonuje klienta</h3>
+            <ul class="plain">
+              <li>garaż wstawiony w zdjęcie jego działki, w prawdziwej skali</li>
+              <li>podgląd na podwórku przez aparat telefonu, jeśli telefon to obsługuje</li>
+              <li>wymiary i światło wjazdu widoczne na modelu</li>
+              <li>link do projektu, który może wysłać rodzinie</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap start" aria-labelledby="h-start">
+        <h2 id="h-start">Jak zaczynamy</h2>
+        <ol class="start__list">
+          <li>
+            <h3>Rozmawiamy</h3>
+            <p>Mówisz, co produkujesz, i przesyłasz cennik oraz logo.</p>
+          </li>
+          <li>
+            <h3>Ustawiam konfigurator</h3>
+            <p>Wprowadzam Twoje produkty, kolory i ceny. Ty sprawdzasz, czy wszystko się zgadza.</p>
+          </li>
+          <li>
+            <h3>Udostępniasz go klientom</h3>
+            <p>
+              Na swojej stronie, jako osobny link albo jedno i drugie. Klient widzi Twoją nazwę,
+              logo i kolory.
+            </p>
+          </li>
+        </ol>
+        <div class="ways">
+          <div>
+            <h3>Na Twojej stronie</h3>
+            <p>
+              Wklejasz ten fragment tam, gdzie ma się pojawić konfigurator. Zrobi to każdy, kto
+              zajmuje się Twoją stroną.
+            </p>
+            <pre
+              tabindex="0"
+              aria-label="Kod do wklejenia na stronę"
+            ><code>&lt;div id="garage-configurator"&gt;&lt;/div&gt;
+&lt;script src="https://zlozgaraz.pl/embed.js"
+  data-tenant="twoja-firma" async&gt;&lt;/script&gt;</code></pre>
+          </div>
+          <div>
+            <h3>Pod własnym linkiem</h3>
+            <p>
+              Nie masz strony albo nie chcesz jej ruszać? Dostajesz adres konfiguratora swojej
+              firmy. Wyślesz go SMS-em, dodasz na Facebooku albo wydrukujesz jako kod QR.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap price" id="cena" data-pricing hidden aria-labelledby="h-price">
+        <h2 id="h-price">Cena</h2>
+        <div class="price__in">
+          <dl>
+            <div data-setup>
+              <dt>Uruchomienie, jednorazowo</dt>
+              <dd class="num" id="p-setup"></dd>
+            </div>
+            <div>
+              <dt>Abonament</dt>
+              <dd class="num" id="p-monthly"></dd>
+            </div>
+          </dl>
+          <div>
+            <h3>Utrzymanie jest po naszej stronie</h3>
+            <ul class="plain">
+              <li>stały koszt co miesiąc, bez dopłat za serwer i domenę konfiguratora</li>
+              <li>aktualizacje i nowe funkcje w abonamencie</li>
+              <li>nie potrzebujesz informatyka</li>
+            </ul>
+          </div>
+        </div>
+        <p class="price__free" id="p-free" hidden></p>
+        <p>
+          Uruchomienie obejmuje wprowadzenie Twoich produktów, cennika i wyglądu. Zakres nietypowych
+          elementów i zmian technicznych ustalamy w rozmowie, zanim cokolwiek zapłacisz.
+        </p>
+        <p>
+          Konfigurator można też kupić na wyłączność. Cenę i warunki ustalamy indywidualnie,
+          <a href="#kontakt">porozmawiajmy</a>.
+        </p>
+        <p class="muted" id="p-note" hidden></p>
+      </section>
+
+      <section class="wrap faq" id="pytania" aria-labelledby="h-faq">
+        <h2 id="h-faq">Pytania, które mogą się pojawić</h2>
+        <div>
+          <details>
+            <summary>Czy klient zobaczy moje ceny?</summary>
+            <p>
+              Tylko jeśli tego chcesz. Możesz pokazać orientacyjne widełki albo zostawić cenę
+              wyłącznie w panelu i podać ją w ofercie.
+            </p>
+          </details>
+          <details>
+            <summary>Robię coś, czego nie ma w demo. Da się to dodać?</summary>
+            <p>
+              Tak, można dodać lub zmienić produkty, elementy i sposób wykonania. Zadzwoń i opisz, o
+              co chodzi, a powiem, co jest potrzebne.
+            </p>
+          </details>
+          <details>
+            <summary>Czy to działa na telefonie?</summary>
+            <p>
+              Tak, klient konfiguruje garaż na telefonie, a Ty na telefonie obsłużysz panel i
+              wyślesz ofertę.
+            </p>
+          </details>
+          <details>
+            <summary>Sprzedaję też do Niemiec. Czy jest wersja niemiecka?</summary>
+            <p>
+              Konfigurator i oferta PDF działają po polsku i po niemiecku. Panel jest po polsku.
+            </p>
+          </details>
+          <details>
+            <summary>Kto widzi dane moich klientów?</summary>
+            <p>
+              Zapytania widzisz Ty w swoim panelu, inni producenci nie mają do nich dostępu. Możesz
+              je w każdej chwili wyeksportować lub usunąć.
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section class="contact" id="kontakt" aria-labelledby="h-contact">
+        <div class="wrap contact__in">
+          <div>
+            <h2 id="h-contact">Umów rozmowę</h2>
+            <p>Zostaw numer i napisz, kiedy Ci pasuje. Oddzwonię, żeby potwierdzić termin.</p>
+            <div data-phone-box hidden>
+              <p class="contact__or">Wolisz od razu porozmawiać?</p>
+              <a class="contact__phone num" data-phone></a>
+              <p class="muted" id="c-hours" hidden></p>
+              <p class="muted">Dawid Janus</p>
+            </div>
+          </div>
+          <form id="lead" novalidate>
+            <div class="two">
+              <div class="field">
+                <label for="l-name">Imię i nazwisko</label
+                ><input id="l-name" name="name" autocomplete="name" maxlength="120" required />
+              </div>
+              <div class="field">
+                <label for="l-phone">Telefon</label
+                ><input
+                  id="l-phone"
+                  name="phone"
+                  type="tel"
+                  autocomplete="tel"
+                  maxlength="32"
+                  required
+                />
+              </div>
+            </div>
+            <div class="field">
+              <label for="l-company">Firma (opcjonalnie)</label
+              ><input id="l-company" name="company" autocomplete="organization" maxlength="160" />
+            </div>
+            <div class="field">
+              <label for="l-email">E-mail (opcjonalnie)</label
+              ><input id="l-email" name="email" type="email" autocomplete="email" maxlength="200" />
+            </div>
+            <fieldset class="field">
+              <legend>Jak porozmawiamy?</legend>
+              <div class="seg">
+                <label
+                  ><input type="radio" name="kind" value="phone" checked /><span
+                    >Telefon</span
+                  ></label
+                >
+                <label><input type="radio" name="kind" value="online" /><span>Online</span></label>
+                <label
+                  ><input type="radio" name="kind" value="visit" /><span
+                    >U Ciebie w firmie</span
+                  ></label
+                >
+              </div>
+            </fieldset>
+            <div class="two">
+              <div class="field">
+                <label for="l-day">Dzień</label
+                ><select id="l-day" name="day">
+                  <option value="">Dowolny</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="l-part">Pora</label>
+                <select id="l-part" name="part">
+                  <option value="any">Dowolna</option>
+                  <option value="morning">Przed południem</option>
+                  <option value="afternoon">Po południu</option>
+                  <option value="evening">Wieczorem</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="l-message">Co produkujesz? (opcjonalnie)</label
+              ><textarea id="l-message" name="message" rows="3" maxlength="2000"></textarea>
+            </div>
+            <label class="check">
+              <input type="checkbox" name="consent" />
+              <span>
+                Zgadzam się, aby <span data-company>Softberry Dawid Janus</span> zadzwonił do mnie z
+                ofertą konfiguratora także później. Zgodę mogę wycofać w każdej chwili.
+                (opcjonalnie)
+              </span>
+            </label>
+            <label class="check">
+              <input type="checkbox" name="emailConsent" />
+              <span>
+                Zgadzam się na przesłanie oferty konfiguratora na podany adres e-mail. Zgodę mogę
+                wycofać w każdej chwili. (opcjonalnie)
+              </span>
+            </label>
+            <div class="trap" aria-hidden="true">
+              <label>Strona <input name="website" tabindex="-1" autocomplete="off" /></label>
+            </div>
+            <p class="error" id="l-error" role="alert" hidden></p>
+            <button class="btn btn--primary btn--big" type="submit">Poproś o rozmowę</button>
+            <p class="muted small">
+              Administratorem danych jest <span data-company>Softberry Dawid Janus</span>. Dane
+              służą tylko do kontaktu w sprawie konfiguratora i są usuwane najpóźniej po 12
+              miesiącach. Możesz wcześniej poprosić o ich usunięcie lub poprawienie.
+            </p>
+          </form>
+          <div class="done" id="l-done" tabindex="-1" hidden>
+            <h3>Zgłoszenie zapisane</h3>
+            <p id="l-summary"></p>
+            <button class="btn" type="button" data-demo>Otwórz panel demo</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap foot">
+      <span data-company>Softberry Dawid Janus</span>
+      <a href="/">Konfigurator</a>
+      <a href="/panel/">Logowanie dla producentów</a>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -3,7 +3,9 @@ import { createDb } from './db/client';
 import { loadEnv } from './env';
 import { purgeArModels } from './lib/ar-models';
 import { createMailer, noopSms } from './lib/notify';
+import { ensureDemoUser } from './lib/demo';
 import { applyRetention, purgeExpiredSessions } from './routes/panel';
+import { purgeLeads } from './routes/site';
 
 const env = loadEnv();
 const db = createDb(env.DATABASE_URL);
@@ -25,6 +27,14 @@ const retention = () =>
     .catch((err: unknown) => app.log.error({ err }, 'retention failed'));
 void retention();
 setInterval(() => void retention(), 6 * 3600_000).unref();
+
+const purgeOldLeads = () =>
+  purgeLeads(db).catch((err: unknown) => app.log.error({ err }, 'lead cleanup failed'));
+void purgeOldLeads();
+setInterval(() => void purgeOldLeads(), 6 * 3600_000).unref();
+
+// Must exist before the first visitor: inquiries sent earlier are matched to their demo login.
+await ensureDemoUser(db).catch((err: unknown) => app.log.error({ err }, 'demo account not ready'));
 
 const purgeAr = () =>
   purgeArModels(env.UPLOAD_DIR).catch((err: unknown) =>

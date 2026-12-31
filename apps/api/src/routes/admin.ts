@@ -43,7 +43,7 @@ function issues(err: z.ZodError) {
   return err.issues.map((i) => `${i.path.join('.') || '(główny obiekt)'}: ${i.message}`);
 }
 
-async function requireAdmin(req: FastifyRequest, reply: FastifyReply) {
+export async function requireAdmin(req: FastifyRequest, reply: FastifyReply) {
   if (!req.user) return reply.code(401).send({ error: 'unauthorized' });
   if (req.user.role !== 'admin') return reply.code(403).send({ error: 'forbidden' });
 }

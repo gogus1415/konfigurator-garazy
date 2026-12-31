@@ -21,7 +21,7 @@ beforeAll(async () => {
     .update(tenants)
     .set({
       allowedOrigins: [
-        'https://www.stalgar-demo.test',
+        'https://www.twoja-firma.test',
         'javascript:alert(1)',
         "https://x.test 'unsafe'",
       ],
@@ -41,7 +41,7 @@ describe('static front-ends', () => {
     const r = await ctx.app.inject('/?tenant=demo&embed=1');
     expect(r.statusCode).toBe(200);
     expect(r.headers['content-security-policy']).toBe(
-      "frame-ancestors 'self' https://www.stalgar-demo.test",
+      "frame-ancestors 'self' https://www.twoja-firma.test",
     );
     const unknown = await ctx.app.inject('/?tenant=nie-ma');
     expect(unknown.headers['content-security-policy']).toBe("frame-ancestors 'self'");

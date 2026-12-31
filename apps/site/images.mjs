@@ -1,0 +1,144 @@
+// Regenerates the pictures on the page for companies from the running app:
+//   node apps/panel/e2e/server.mjs   (after pnpm build, needs DATABASE_URL; resets that database)
+//   node apps/site/images.mjs
+// Playwright comes from the panel's dev dependencies, sharp from the API, pdftoppm from poppler.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const { chromium } = createRequire(path.join(root, 'apps/panel/package.json'))('@playwright/test');
+const sharp = createRequire(path.join(root, 'apps/api/package.json'))('sharp');
+const base = process.env.BASE_URL ?? 'http://127.0.0.1:8790';
+const out = path.join(root, 'apps/site/src/img');
+const tmp = mkdtempSync(path.join(tmpdir(), 'site-img-'));
+
+const browser = await chromium.launch({
+  ...(process.env.PLAYWRIGHT_CHROME_PATH
+    ? { executablePath: process.env.PLAYWRIGHT_CHROME_PATH }
+    : {}),
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+const save = (input, name, width, height, extra = {}) =>
+  sharp(input)
+    .resize({ width, height, fit: 'cover', position: 'top', ...extra })
+    .webp({ quality: 82 })
+    .toFile(path.join(out, `${name}.webp`));
+
+/* Configurator: poster of the hero and single models. */
+const open = async (viewport, deviceScaleFactor) => {
+  const page = await browser.newPage({ viewport, deviceScaleFactor, locale: 'pl-PL' });
+  await page.goto(`${base}/?tenant=demo&embed=1`);
+  await page.getByTestId('summary-bar').waitFor();
+  await page.waitForTimeout(3000);
+  return page;
+};
+const desk = await open({ width: 1280, height: 720 }, 1);
+await save(await desk.screenshot(), 'konfigurator', 1280, 720);
+await sharp(await desk.screenshot())
+  .resize(1200, 630, { fit: 'cover', position: 'left' })
+  .jpeg({ quality: 82 })
+  .toFile(path.join(root, 'apps/site/public/podglad.jpg'));
+await desk.getByRole('button', { name: 'Wymiary', exact: true }).click();
+for (const [tab, preset, name] of [
+  ['Garaż', 'modern-plaski', 'm-modern'],
+  ['Garaż', 'garaz-wiatka', 'm-wiatka'],
+  ['Wiata', 'wiata-podwojna', 'm-wiata'],
+  ['Kojec', 'kojec', 'm-kojec'],
+]) {
+  await desk.getByRole('radio', { name: tab, exact: true }).click();
+  await desk.getByTestId(`preset-${preset}`).click();
+  await desk.waitForTimeout(3000);
+  // The scene without the buttons lying on it.
+  await desk.addStyleTag({
+    content: '.toolbar, .stage-actions { visibility: hidden }',
+  });
+  const png = await desk.screenshot({ clip: { x: 0, y: 110, width: 800, height: 525 } });
+  await save(png, name, 640, 420);
+}
+const phone = await open({ width: 390, height: 844 }, 2);
+await save(await phone.screenshot(), 'konfigurator-telefon', 780, 960);
+
+/* The same configurator under invented brands; with OUT_DIR also large versions for ads. */
+const page = await browser.newPage({
+  viewport: { width: 1320, height: 900 },
+  deviceScaleFactor: 2,
+  locale: 'pl-PL',
+});
+await page.goto(`${base}/dla-firm`);
+await page.locator('.mock__view.is-ready').waitFor();
+for (const id of ['modrogar', 'blachotka', 'wiatowisko', 'garaznik']) {
+  await page.locator(`[data-sample="${id}"]`).click();
+  await page.waitForTimeout(3000);
+  const png = await page.locator('#mock').screenshot();
+  await sharp(png)
+    .resize({ width: 1000 })
+    .webp({ quality: 82 })
+    .toFile(path.join(out, `marka-${id}.webp`));
+  if (process.env.OUT_DIR) writeFileSync(path.join(process.env.OUT_DIR, `${id}.png`), png);
+}
+
+/* Panel, with the samples every visitor gets. */
+const panel = await browser.newPage({
+  viewport: { width: 1200, height: 750 },
+  deviceScaleFactor: 1.5,
+  locale: 'pl-PL',
+});
+await panel.goto(`${base}/dla-firm`);
+await panel.evaluate(() =>
+  fetch('/api/panel/auth/demo', { method: 'POST', headers: { 'x-garage': '1' } }),
+);
+const shot = async (name) => save(await panel.screenshot(), name, 1200, 750);
+const hideNotice = () => panel.addStyleTag({ content: '.demo-notice { display: none }' });
+await panel.goto(`${base}/panel/`);
+await panel.getByTestId('chart').waitFor();
+await hideNotice();
+await shot('start');
+await panel.getByRole('link', { name: 'Zapytania', exact: true }).click();
+await panel.getByTestId('inquiry-table').locator('tbody tr').first().click();
+await panel.locator('.viewer canvas').waitFor();
+await panel.waitForTimeout(3000);
+await shot('zapytanie');
+await panel
+  .getByRole('heading', { name: 'Wycena wewnętrzna' })
+  .first()
+  .evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 90));
+await shot('wycena');
+
+/* The first page and the drawing of an offer side by side. */
+const quote = await panel.evaluate(async () => {
+  const r = await fetch('/api/panel/quotes?status=ordered', { headers: { 'x-garage': '1' } });
+  return (await r.json()).items.sort((a, b) => b.gross - a.gross)[0].id;
+});
+const pdf = await panel.request.get(`${base}/api/panel/quotes/${quote}/pdf`);
+writeFileSync(path.join(tmp, 'o.pdf'), await pdf.body());
+execFileSync('pdftoppm', ['-r', '110', '-png', path.join(tmp, 'o.pdf'), path.join(tmp, 'p')]);
+const pages = execFileSync('ls', [tmp], { encoding: 'utf8' })
+  .split('\n')
+  .filter((f) => f.endsWith('.png'));
+const sheet = (f) =>
+  sharp(path.join(tmp, f))
+    .resize({ width: 500 })
+    .extend({ top: 1, bottom: 1, left: 1, right: 1, background: '#C9CDD2' })
+    .png()
+    .toBuffer();
+const two = await Promise.all([sheet(pages[0]), sheet(pages[1])]);
+const h = 750;
+const crop = await Promise.all(
+  two.map((b) =>
+    sharp(b)
+      .extract({ left: 0, top: 0, width: 502, height: h - 48 })
+      .toBuffer(),
+  ),
+);
+await sharp({ create: { width: 1200, height: h, channels: 3, background: '#EEF0F2' } })
+  .composite([
+    { input: crop[0], left: 72, top: 48 },
+    { input: crop[1], left: 626, top: 48 },
+  ])
+  .webp({ quality: 84 })
+  .toFile(path.join(out, 'oferta.webp'));
+await browser.close();

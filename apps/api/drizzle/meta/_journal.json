@@ -50,6 +50,20 @@
       "when": 1798654200000,
       "tag": "0006_demo_new_options",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798700000000,
+      "tag": "0007_site",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798700100000,
+      "tag": "0008_demo_brand",
+      "breakpoints": true
     }
   ]
 }

@@ -16,6 +16,8 @@ const envSchema = z.object({
   STATIC_DIR: z.string().optional(),
   /** Max inquiries per IP per hour. */
   INQUIRY_RATE_LIMIT: z.coerce.number().int().min(1).default(10),
+  /** Max login attempts per IP per 15 minutes. */
+  LOGIN_RATE_LIMIT: z.coerce.number().int().min(1).default(10),
   /** Max temporary AR models per IP per hour (mobile networks share IPs). */
   AR_MODEL_RATE_LIMIT: z.coerce.number().int().min(1).default(60),
   TRUST_PROXY: bool.default(false),

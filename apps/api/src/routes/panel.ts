@@ -33,8 +33,15 @@ import {
   setSessionCookie,
   type SessionUser,
 } from '../lib/auth';
-import { copyToDemoSession, findOwnInquiry, ownInquiryIds, seedDemoSession } from '../lib/demo';
-import { brandFor } from '../lib/brand';
+import {
+  copyToDemoSession,
+  ensureDemoUser,
+  findOwnInquiry,
+  ownInquiryIds,
+  seedDemoSession,
+} from '../lib/demo';
+import { brandFor, saveBrand } from '../lib/brand';
+import { normalizeLogo } from '../lib/logo';
 import { removeUnused } from '../lib/customers';
 import { tenantScope, visibleInquiries } from '../lib/scope';
 import { deleteQuotes } from './quotes';
@@ -42,6 +49,14 @@ import { findTenantById, priceListFor, toPublicTenant } from '../lib/tenants';
 import { toCsv } from '../lib/csv';
 
 const loginBody = z.object({ email: z.string().trim().max(200), password: z.string().max(200) });
+const demoBody = z.object({
+  name: z.string().trim().max(60).optional(),
+  accent: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i)
+    .optional(),
+  logo: z.string().max(11_000_000).optional(),
+});
 const passwordSchema = z.string().min(1).max(200);
 const listQuery = z.object({
   /** `todo` = everything the producer still has to answer. */
@@ -91,7 +106,7 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
 
   app.post(
     '/api/panel/auth/login',
-    { config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } },
+    { config: { rateLimit: { max: env.LOGIN_RATE_LIMIT, timeWindow: '15 minutes' } } },
     async (req, reply) => {
       const body = loginBody.safeParse(req.body);
       if (!body.success) return reply.code(400).send({ error: 'invalid' });
@@ -107,6 +122,55 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
         }
       }
       setSessionCookie(reply, session.token, env.COOKIE_SECURE, u.role);
+      return { ok: true };
+    },
+  );
+
+  /** One click from the page for companies: no password, own samples, optionally own branding. */
+  app.post(
+    '/api/panel/auth/demo',
+    {
+      bodyLimit: 12 * 1024 * 1024,
+      config: { rateLimit: { max: 20, timeWindow: '1 hour' } },
+    },
+    async (req, reply) => {
+      const body = demoBody.safeParse(req.body ?? {});
+      if (!body.success) return reply.code(400).send({ error: 'invalid' });
+      const demo = await ensureDemoUser(db);
+      if (!demo) return reply.code(404).send({ error: 'not_found' });
+      const t = demo.tenant;
+      const { name, accent, logo } = body.data;
+      const logoUrl = logo ? await normalizeLogo(logo).catch(() => null) : null;
+
+      // Coming back continues the same visit instead of starting from new samples.
+      let u = req.user?.role === 'demo' && req.user.tenantId === t.id ? req.user : null;
+      if (!u) {
+        await purgeExpiredSessions(deps);
+        const session = await createSession(db, { id: demo.id, role: 'demo' });
+        await seedDemoSession(db, t, demo.id, session.id);
+        for (const id of ownInquiryIds(req)) await copyToDemoSession(deps, t.id, id, session.id);
+        setSessionCookie(reply, session.token, env.COOKIE_SECURE, 'demo');
+        u = {
+          id: demo.id,
+          email: '',
+          name: '',
+          role: 'demo',
+          tenantId: t.id,
+          sessionId: session.id,
+        };
+      }
+      if (name || accent || logoUrl) {
+        const now = await brandFor(db, t, u);
+        const { company } = now.quoteSettings;
+        await saveBrand(db, t, u, {
+          accent: accent ?? now.accent,
+          logo: logoUrl ? { url: logoUrl, alt: name || 'Logo' } : now.logo,
+          quoteSettings: {
+            ...now.quoteSettings,
+            company: { ...company, name: name || company.name },
+          },
+        });
+      }
       return { ok: true };
     },
   );
@@ -129,7 +193,13 @@ export async function panelRoutes(app: FastifyInstance, deps: AppDeps) {
         : [];
     return {
       user: { email: u.email, name: u.name, role: u.role },
-      tenant: t ? { slug: t.slug, name: t.name } : null,
+      tenant: t
+        ? {
+            slug: t.slug,
+            name:
+              u.role === 'demo' ? (await brandFor(db, t, u)).quoteSettings.company.name : t.name,
+          }
+        : null,
       tenants: allTenants,
     };
   });

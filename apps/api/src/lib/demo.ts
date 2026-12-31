@@ -26,7 +26,7 @@ import { DEMO_SETTINGS } from './brand';
 import { customerFor } from './customers';
 import { warsawDate } from './quote-pdf';
 import { derived, quoteFromInquiry } from './quotes';
-import type { TenantRecord } from './tenants';
+import { findTenantBySlug, type TenantRecord } from './tenants';
 
 interface Sample {
   hoursAgo: number;
@@ -407,6 +407,45 @@ export async function seedDemoSession(
       }),
     );
   });
+}
+
+/* ---------------------------------------------------------------- */
+/* One-click login from the page for companies                      */
+/* ---------------------------------------------------------------- */
+
+export const DEMO_TENANT = 'demo';
+const DEMO_EMAIL = 'demo@zlozgaraz.pl';
+
+/**
+ * The shared demo account of the fictional producer. Created without a usable password
+ * ("!" matches nothing): visitors enter with one click, the owner may set a password later.
+ */
+export async function ensureDemoUser(db: Db): Promise<{ id: string; tenant: TenantRecord } | null> {
+  const tenant = await findTenantBySlug(db, DEMO_TENANT);
+  if (!tenant?.active) return null;
+  const find = async () => {
+    const [u] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.tenantId, tenant.id), eq(users.role, 'demo')))
+      .limit(1);
+    return u;
+  };
+  let u = await find();
+  if (!u) {
+    await db
+      .insert(users)
+      .values({
+        email: DEMO_EMAIL,
+        name: 'Demo',
+        passwordHash: '!',
+        tenantId: tenant.id,
+        role: 'demo',
+      })
+      .onConflictDoNothing();
+    u = await find();
+  }
+  return u ? { id: u.id, tenant } : null;
 }
 
 /* ---------------------------------------------------------------- */

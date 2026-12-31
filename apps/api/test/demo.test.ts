@@ -83,11 +83,11 @@ beforeAll(async () => {
   const base = { password: PASSWORD, tenantId: ctx.demoId };
   await upsertUser(ctx.db, {
     ...base,
-    email: 'demo@stalgar-demo.test',
+    email: 'demo@twoja-firma.test',
     role: 'demo',
     name: 'Demo',
   });
-  await upsertUser(ctx.db, { ...base, email: 'biuro@stalgar-demo.test', role: 'producer' });
+  await upsertUser(ctx.db, { ...base, email: 'biuro@twoja-firma.test', role: 'producer' });
   await upsertUser(ctx.db, {
     email: 'admin@platforma.test',
     password: PASSWORD,
@@ -99,7 +99,7 @@ afterAll(() => teardown(ctx));
 
 describe('demo account', () => {
   it('starts with samples in every status, all valid and priced', async () => {
-    const c = await login('demo@stalgar-demo.test');
+    const c = await login('demo@twoja-firma.test');
     const l = await list(c);
     expect(l.total).toBe(SAMPLES);
     expect(Object.keys(l.counts).sort()).toEqual(
@@ -116,9 +116,9 @@ describe('demo account', () => {
 
   it('never shows real inquiries to demo visitors, on any route', async () => {
     const sent = await send('Prawdziwa');
-    const producer = await login('biuro@stalgar-demo.test');
+    const producer = await login('biuro@twoja-firma.test');
     const real = (await list(producer)).items.find((i) => i.number === sent.number)!;
-    const c = await login('demo@stalgar-demo.test');
+    const c = await login('demo@twoja-firma.test');
     expect((await list(c)).items.some((i) => i.name === 'Prawdziwa')).toBe(false);
     expect((await list(c, '?q=Prawdziwa')).total).toBe(0);
     expect((await call('GET', '/api/panel/inquiries.csv', c)).body).not.toContain('Prawdziwa');
@@ -137,14 +137,14 @@ describe('demo account', () => {
   });
 
   it('keeps visitors apart and samples out of the real panel', async () => {
-    const a = await login('demo@stalgar-demo.test');
-    const b = await login('demo@stalgar-demo.test');
+    const a = await login('demo@twoja-firma.test');
+    const b = await login('demo@twoja-firma.test');
     const id = (await list(a)).items[0]!.id;
     expect((await call('GET', `/api/panel/inquiries/${id}`, b)).statusCode).toBe(404);
     expect((await call('DELETE', `/api/panel/inquiries/${id}`, a)).statusCode).toBe(200);
     expect((await list(a)).total).toBe(SAMPLES - 1);
     expect((await list(b)).total).toBe(SAMPLES);
-    const real = await list(await login('biuro@stalgar-demo.test'));
+    const real = await list(await login('biuro@twoja-firma.test'));
     expect(real.items.some((i) => i.number.includes('DEMO'))).toBe(false);
     const admin = await login('admin@platforma.test');
     const t = (await call('GET', '/api/panel/admin/tenants', admin)).json();
@@ -153,18 +153,18 @@ describe('demo account', () => {
 
   it('shows an inquiry sent before logging in, only in the same browser', async () => {
     const sent = await send('Wczesniejsza');
-    const own = await login('demo@stalgar-demo.test', sent.cookie);
+    const own = await login('demo@twoja-firma.test', sent.cookie);
     const row = (await list(own)).items[0]!;
     expect(row).toMatchObject({ number: sent.number, name: 'Wczesniejsza', status: 'new' });
     const d = (await call('GET', `/api/panel/inquiries/${row.id}`, own)).json();
     const img = await call('GET', `/api/panel/inquiries/${row.id}/files/${d.files[0].id}`, own);
     expect(img.headers['content-type']).toBe('image/png');
-    const other = await list(await login('demo@stalgar-demo.test'));
+    const other = await list(await login('demo@twoja-firma.test'));
     expect(other.items.some((i) => i.name === 'Wczesniejsza')).toBe(false);
   });
 
   it('shows an inquiry sent while logged in, and one from another device by number and e-mail', async () => {
-    const c = await login('demo@stalgar-demo.test');
+    const c = await login('demo@twoja-firma.test');
     const now = await send('Zalogowana', c);
     expect((await list(c)).items[0]!.number).toBe(now.number);
 
@@ -177,7 +177,7 @@ describe('demo account', () => {
     expect(ok.statusCode).toBe(200);
     // Asking twice opens the same copy.
     expect((await call('POST', url, c, body)).json()).toEqual(ok.json());
-    const producer = await login('biuro@stalgar-demo.test');
+    const producer = await login('biuro@twoja-firma.test');
     expect((await call('POST', url, producer, body)).statusCode).toBe(403);
 
     // Deleting the original removes the copy as well.
@@ -190,14 +190,14 @@ describe('demo account', () => {
     const count = async () =>
       (await ctx.db.select().from(inquiries).where(isNotNull(inquiries.demoSession))).length;
     const sent = await send('Sprzatana');
-    const c = await login('demo@stalgar-demo.test', sent.cookie);
+    const c = await login('demo@twoja-firma.test', sent.cookie);
     const id = (await list(c)).items[0]!.id;
     const [copy] = await ctx.db.select().from(files).where(eq(files.inquiryId, id));
     const abs = path.join(ctx.uploadDir, copy!.path);
     expect(existsSync(abs)).toBe(true);
     await call('POST', '/api/panel/auth/logout', c);
     expect(existsSync(abs)).toBe(false);
-    const producer = await login('biuro@stalgar-demo.test');
+    const producer = await login('biuro@twoja-firma.test');
     const orig = (await list(producer, '?q=Sprzatana')).items[0]!;
     const d = (await call('GET', `/api/panel/inquiries/${orig.id}`, producer)).json();
     const img = await call(
@@ -215,17 +215,17 @@ describe('demo account', () => {
 
   it('cannot have its password reset, and is created from the admin panel', async () => {
     const before = ctx.mailer.sent.length;
-    await call('POST', '/api/panel/auth/reset-request', '', { email: 'demo@stalgar-demo.test' });
+    await call('POST', '/api/panel/auth/reset-request', '', { email: 'demo@twoja-firma.test' });
     expect(ctx.mailer.sent.length).toBe(before);
 
     const admin = await login('admin@platforma.test');
     const users = '/api/panel/admin/tenants/demo/users';
     const add = (email: string, isDemo: boolean) =>
       call('POST', users, admin, { email, password: PASSWORD, demo: isDemo });
-    expect((await add('pokaz@stalgar-demo.test', true)).statusCode).toBe(201);
-    expect((await list(await login('pokaz@stalgar-demo.test'))).total).toBe(SAMPLES);
+    expect((await add('pokaz@twoja-firma.test', true)).statusCode).toBe(201);
+    expect((await list(await login('pokaz@twoja-firma.test'))).total).toBe(SAMPLES);
     // An existing account never changes its type.
-    expect((await add('pokaz@stalgar-demo.test', false)).statusCode).toBe(409);
-    expect((await add('biuro@stalgar-demo.test', true)).statusCode).toBe(409);
+    expect((await add('pokaz@twoja-firma.test', false)).statusCode).toBe(409);
+    expect((await add('biuro@twoja-firma.test', true)).statusCode).toBe(409);
   });
 });

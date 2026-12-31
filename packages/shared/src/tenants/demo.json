@@ -5,7 +5,7 @@
     "hours": "pn.–pt. 8–16"
   },
   "theme": {
-    "brandName": "Stalgar – demo",
+    "brandName": "Twoja Firma – demo",
     "accent": "#D9480F",
     "accentContrast": "#FFFFFF",
     "background": "#FFFFFF",
@@ -656,8 +656,8 @@
         "de": "Garagen bis 30 m³ umbauten Raum sind in vielen Bundesländern genehmigungsfrei. Bitte beim örtlichen Bauamt prüfen."
       },
       "consent": {
-        "pl": "Wyrażam zgodę na przetwarzanie moich danych przez Stalgar – demo w celu przygotowania wyceny i kontaktu w sprawie zapytania. Mogę wycofać zgodę w każdej chwili.",
-        "de": "Ich willige ein, dass Stalgar – demo meine Daten zur Erstellung eines Angebots und zur Kontaktaufnahme verarbeitet. Die Einwilligung kann jederzeit widerrufen werden."
+        "pl": "Wyrażam zgodę na przetwarzanie moich danych przez Twoja Firma – demo w celu przygotowania wyceny i kontaktu w sprawie zapytania. Mogę wycofać zgodę w każdej chwili.",
+        "de": "Ich willige ein, dass Twoja Firma – demo meine Daten zur Erstellung eines Angebots und zur Kontaktaufnahme verarbeitet. Die Einwilligung kann jederzeit widerrufen werden."
       },
       "thankYou": {
         "pl": "Dziękujemy. Odezwiemy się zwykle w ciągu jednego dnia roboczego.",

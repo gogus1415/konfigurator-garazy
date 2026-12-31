@@ -7,7 +7,7 @@ Fastify 5 + Drizzle ORM + PostgreSQL 16.
 ```bash
 cp .env.example .env              # uzupełnij DATABASE_URL
 pnpm --filter @garage/api migrate # migracje SQL z ./drizzle
-pnpm --filter @garage/api seed    # tenant demo (Stalgar – demo) + cennik
+pnpm --filter @garage/api seed    # tenant demo (Twoja Firma – demo) + cennik
 pnpm --filter @garage/api dev     # http://127.0.0.1:8710
 ```
 

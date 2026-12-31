@@ -67,7 +67,7 @@ beforeAll(async () => {
   otherId = o!.id;
   await ctx.db.insert(catalogs).values({ tenantId: otherId, data: pub.catalog });
   await upsertUser(ctx.db, {
-    email: 'Biuro@Stalgar-demo.test',
+    email: 'Biuro@twoja-firma.test',
     password: PASSWORD,
     tenantId: ctx.demoId,
     role: 'producer',
@@ -100,14 +100,14 @@ beforeAll(async () => {
   const all = await ctx.db.select().from(inquiries);
   demoInquiryId = all.find((i) => i.name === 'Jan Kowalski')!.id;
   otherInquiryId = all.find((i) => i.name === 'Piotr Obcy')!.id;
-  demoCookie = (await login('biuro@stalgar-demo.test')).cookie;
+  demoCookie = (await login('biuro@twoja-firma.test')).cookie;
   otherCookie = (await login('szef@inny.test')).cookie;
 });
 afterAll(async () => teardown(ctx));
 
 describe('auth', () => {
   it('rejects wrong passwords and unknown users the same way', async () => {
-    expect((await login('biuro@stalgar-demo.test', 'zle-haslo-123')).status).toBe(401);
+    expect((await login('biuro@twoja-firma.test', 'zle-haslo-123')).status).toBe(401);
     expect((await login('nikt@nigdzie.test')).status).toBe(401);
   });
 
@@ -116,7 +116,7 @@ describe('auth', () => {
     const noHeader = await ctx.app.inject({
       method: 'POST',
       url: '/api/panel/auth/login',
-      payload: { email: 'biuro@stalgar-demo.test', password: PASSWORD },
+      payload: { email: 'biuro@twoja-firma.test', password: PASSWORD },
     });
     expect(noHeader.statusCode).toBe(403);
   });
@@ -126,7 +126,7 @@ describe('auth', () => {
       method: 'POST',
       url: '/api/panel/auth/login',
       headers: H,
-      payload: { email: 'biuro@stalgar-demo.test', password: PASSWORD },
+      payload: { email: 'biuro@twoja-firma.test', password: PASSWORD },
     });
     const c = r.cookies.find((x) => x.name === 'gsid')!;
     expect(c.httpOnly).toBe(true);

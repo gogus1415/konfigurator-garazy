@@ -14,7 +14,7 @@ import { initialParam, tenantSlug } from './lib/env';
 import { loadTenant } from './lib/tenant';
 import { applyTheme } from './lib/theme';
 import { initialConfig, startUrlSync } from './lib/url';
-import { startHeightReporting } from './lib/embed';
+import { startBrandPreview, startHeightReporting } from './lib/embed';
 
 async function boot() {
   const root = createRoot(document.getElementById('root')!);
@@ -45,6 +45,7 @@ async function boot() {
         <App />
       </StrictMode>,
     );
+    startBrandPreview();
     startHeightReporting();
   } catch (err) {
     console.error(err);

@@ -41,6 +41,9 @@ export function DemoNotice({ tenant }: { tenant: string }) {
           </a>
           , a pojawi się na liście. Zobaczysz je tu tylko Ty, a Twoje zmiany znikną po wylogowaniu.
         </p>
+        <a className="link-btn demo-notice__link" href="/dla-firm#kontakt">
+          Umów rozmowę o konfiguratorze dla firmy
+        </a>
         <button
           type="button"
           className="link-btn"

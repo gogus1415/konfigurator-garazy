@@ -6,6 +6,10 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { tenantSlugSchema } from '@garage/shared';
 import type { AppDeps } from '../app';
 import { findTenantBySlug } from '../lib/tenants';
+import { loadSiteSettings, publicSite } from './site';
+
+/** Settings placeholder in the page for companies. */
+const SITE_DATA = /(<script id="site-data" type="application\/json">)[^<]*<\/script>/;
 
 /** Only scheme://host[:port] values are allowed into the CSP header. */
 export function frameAncestors(origins: string[]): string {
@@ -38,6 +42,29 @@ export async function webRoutes(app: FastifyInstance, deps: AppDeps) {
       .header('cache-control', 'no-cache')
       .header('content-security-policy', `frame-ancestors ${ancestors}`)
       .send(body);
+
+  // Page for companies (/dla-firm); older static bundles do not have it.
+  const siteDir = path.resolve(dir, 'site');
+  if (existsSync(siteDir)) {
+    const siteHtml = await readFile(path.join(siteDir, 'index.html'), 'utf8');
+    await app.register(fastifyStatic, {
+      root: siteDir,
+      prefix: '/dla-firm/',
+      index: false,
+      wildcard: false,
+      decorateReply: false,
+      maxAge: '365d',
+      immutable: true,
+    });
+    app.get('/dla-firm/', async (_req, reply) => reply.redirect('/dla-firm'));
+    app.get('/dla-firm', async (_req, reply) => {
+      const data = JSON.stringify(publicSite(await loadSiteSettings(deps.db)));
+      const body = siteHtml.replace(SITE_DATA, (_m, open: string) => {
+        return `${open}${data.replace(/</g, '\\u003c')}</script>`;
+      });
+      return html(reply, body, "'none'");
+    });
+  }
 
   await app.register(fastifyStatic, {
     root: configuratorDir,

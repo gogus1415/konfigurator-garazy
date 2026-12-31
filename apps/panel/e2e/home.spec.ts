@@ -6,7 +6,7 @@ test('home page shows numbers and a chart, and leads to the lists', async ({ pag
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/panel/');
-  await page.fill('#email', 'pokaz@stalgar-demo.test');
+  await page.fill('#email', 'pokaz@twoja-firma.test');
   await page.fill('#password', 'e2e-haslo-demo-12345');
   await page.getByRole('button', { name: 'Zaloguj się' }).click();
 
