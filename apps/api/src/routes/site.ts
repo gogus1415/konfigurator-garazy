@@ -1,4 +1,6 @@
 import { desc, eq, isNull, count, lt, sql } from 'drizzle-orm';
+import { mkdir } from 'node:fs/promises';
+import fastifyStatic from '@fastify/static';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
@@ -11,6 +13,16 @@ import {
 import type { AppDeps } from '../app';
 import type { Db } from '../db/client';
 import { leads, siteSettings } from '../db/schema';
+import {
+  FILM_MAX_BYTES,
+  FILM_MIME,
+  FILM_PREFIX,
+  filmDir,
+  filmUrl,
+  isMp4,
+  removeFilm,
+  storeFilm,
+} from '../lib/film';
 import { requireAdmin } from './admin';
 
 /** Promised in the note under the form on the page for companies. */
@@ -22,12 +34,13 @@ export async function loadSiteSettings(db: Db): Promise<SiteSettings> {
 }
 
 /** What the public page may know: hidden prices must not be readable in its source either. */
-export function publicSite(s: SiteSettings) {
+export function publicSite(s: SiteSettings, film: string | null = null) {
   const { visible, ...pricing } = s.pricing;
   return {
     phone: s.phone,
     hours: s.hours,
     company: s.company,
+    film,
     pricing: visible && pricing.monthly !== null ? pricing : null,
   };
 }
@@ -101,6 +114,39 @@ export async function siteRoutes(app: FastifyInstance, deps: AppDeps) {
     if (!id.success) return reply.code(400).send({ error: 'invalid' });
     const r = await db.delete(leads).where(eq(leads.id, id.data.id)).returning({ id: leads.id });
     return r[0] ? { ok: true } : reply.code(404).send({ error: 'not_found' });
+  });
+
+  // Range requests, which iPhones need to play a film, are handled by the static plugin.
+  const { UPLOAD_DIR } = deps.env;
+  await mkdir(filmDir(UPLOAD_DIR), { recursive: true });
+  await app.register(fastifyStatic, {
+    root: filmDir(UPLOAD_DIR),
+    prefix: FILM_PREFIX,
+    index: false,
+    decorateReply: false,
+    maxAge: '365d',
+    immutable: true,
+  });
+  app.addContentTypeParser(FILM_MIME, { parseAs: 'buffer' }, (_req, body, done) =>
+    done(null, body),
+  );
+
+  app.get('/api/panel/admin/site/film', opts, async () => ({ url: await filmUrl(UPLOAD_DIR) }));
+
+  app.put(
+    '/api/panel/admin/site/film',
+    { ...opts, bodyLimit: FILM_MAX_BYTES },
+    async (req, reply) => {
+      if (!Buffer.isBuffer(req.body) || !isMp4(req.body))
+        return reply.code(400).send({ error: 'invalid' });
+      await storeFilm(req.body, UPLOAD_DIR);
+      return { url: await filmUrl(UPLOAD_DIR) };
+    },
+  );
+
+  app.delete('/api/panel/admin/site/film', opts, async () => {
+    await removeFilm(UPLOAD_DIR);
+    return { url: null };
   });
 
   app.get('/api/panel/admin/site', opts, async () => loadSiteSettings(db));

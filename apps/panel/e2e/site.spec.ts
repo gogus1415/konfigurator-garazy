@@ -17,6 +17,8 @@ test('company tries the configurator under its own name and enters the demo pane
   await expect(page.locator('#p-free')).toContainText('za 0 zł dla pierwszych 5 firm');
   await expect(page.locator('.contact__phone')).toHaveAttribute('href', 'tel:603197643');
 
+  await expect(page.locator('#film')).toBeHidden();
+
   await page.getByRole('button', { name: 'Wiatowisko' }).click();
   if (mobile) await page.getByRole('button', { name: 'Uruchom konfigurator' }).click();
   const app = page.frameLocator('iframe[title="Konfigurator garażu 3D"]');

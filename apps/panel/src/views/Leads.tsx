@@ -132,7 +132,85 @@ export function Leads() {
         </ul>
       )}
       <SiteForm />
+      <FilmForm />
     </div>
+  );
+}
+
+const FILM_MAX_MB = 18;
+
+function FilmForm() {
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    void api<{ url: string | null }>('/admin/site/film').then(
+      (r) => setUrl(r.url),
+      () => {},
+    );
+  }, []);
+
+  const send = async (init: RequestInit) => {
+    setBusy(true);
+    setError('');
+    try {
+      setUrl((await api<{ url: string | null }>('/admin/site/film', init)).url);
+    } catch {
+      setError('Nie udało się zapisać filmu. Sprawdź, czy to plik MP4, i spróbuj ponownie.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pick = (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > FILM_MAX_MB * 1024 * 1024)
+      return setError(`Film ma ponad ${FILM_MAX_MB} MB. Skróć go albo zmniejsz.`);
+    void send({ method: 'PUT', body: file, headers: { 'content-type': 'video/mp4' } });
+  };
+
+  return (
+    <section className="card admin-form admin-new" aria-labelledby="film-h">
+      <h2 id="film-h">Film o AR na stronie dla firm</h2>
+      <p className="muted">
+        {url
+          ? 'Film jest na stronie. Nowy plik go zastąpi.'
+          : 'Miejsce na film pojawi się na stronie, gdy go tu dodasz.'}
+      </p>
+      {url && <video className="film" src={url} controls muted playsInline preload="metadata" />}
+      <div className="field">
+        <label htmlFor="film-file">Plik MP4, do {FILM_MAX_MB} MB</label>
+        <input
+          id="film-file"
+          type="file"
+          accept="video/mp4"
+          disabled={busy}
+          onChange={(e) => {
+            pick(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
+      </div>
+      {busy && <p role="status">Zapisuję film…</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {url && (
+        <div className="form-actions">
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() => {
+              if (window.confirm('Usunąć film ze strony?')) void send({ method: 'DELETE' });
+            }}
+          >
+            Usuń film
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 

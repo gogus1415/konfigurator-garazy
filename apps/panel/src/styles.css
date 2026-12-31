@@ -1867,3 +1867,10 @@ details summary {
 .check--inline {
   margin-right: 24px;
 }
+
+.film {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  border-radius: 6px;
+}

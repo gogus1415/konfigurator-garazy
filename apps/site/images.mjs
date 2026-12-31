@@ -42,6 +42,10 @@ await sharp(await desk.screenshot())
   .resize(1200, 630, { fit: 'cover', position: 'left' })
   .jpeg({ quality: 82 })
   .toFile(path.join(root, 'apps/site/public/podglad.jpg'));
+await desk.getByRole('button', { name: 'DE', exact: true }).click();
+await desk.waitForTimeout(500);
+await save(await desk.screenshot(), 'niemiecki', 1280, 720);
+await desk.getByRole('button', { name: 'PL', exact: true }).click();
 await desk.getByRole('button', { name: 'Wymiary', exact: true }).click();
 for (const [tab, preset, name] of [
   ['Garaż', 'modern-plaski', 'm-modern'],

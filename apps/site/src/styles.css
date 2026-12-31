@@ -453,6 +453,33 @@ textarea {
   border-radius: 8px;
 }
 
+/* ------------------------------------------------------------ AR film, languages */
+.film,
+.langs {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: 32px 64px;
+}
+.film[hidden] {
+  display: none;
+}
+.film video {
+  justify-self: center;
+  max-width: 100%;
+  max-height: min(640px, 80vh);
+  border-radius: 8px;
+  background: var(--text);
+}
+.langs p + p {
+  margin-top: 16px;
+}
+.langs img {
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+
 /* ------------------------------------------------------------ what happens next */
 .flow__list {
   list-style: none;
@@ -793,6 +820,8 @@ form#lead {
   .start__list,
   .price__in,
   .ways,
+  .film,
+  .langs,
   .ready__list,
   .faq,
   .contact__in {
