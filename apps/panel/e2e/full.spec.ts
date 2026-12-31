@@ -23,7 +23,7 @@ test('inquiry from the configurator appears in the producer panel', async ({ pag
   expect(number).toMatch(/^SD-\d{4}-0001$/);
 
   await page.goto('/panel/');
-  await page.fill('#email', 'panel@stalgar-demo.test');
+  await page.fill('#email', 'panel@twoja-firma.test');
   await page.fill('#password', 'e2e-haslo-panelu-123');
   await page.getByRole('button', { name: 'Zaloguj się' }).click();
   await page.getByRole('link', { name: 'Zapytania', exact: true }).click();
@@ -62,7 +62,7 @@ test('visitor finds their own order on the demo account', async ({ page }) => {
   const number = (await page.getByTestId('inquiry-number').textContent())?.trim() ?? '';
 
   await page.goto('/panel/');
-  await page.fill('#email', 'pokaz@stalgar-demo.test');
+  await page.fill('#email', 'pokaz@twoja-firma.test');
   await page.fill('#password', 'e2e-haslo-demo-12345');
   await page.getByRole('button', { name: 'Zaloguj się' }).click();
   await expect(page.getByLabel('Konto demo')).toBeVisible();

@@ -18,7 +18,7 @@ test('finds a customer by name, shows their orders and starts a new offer', asyn
     ).toBeLessThanOrEqual(0);
 
   await page.goto('/panel/');
-  await page.fill('#email', 'pokaz@stalgar-demo.test');
+  await page.fill('#email', 'pokaz@twoja-firma.test');
   await page.fill('#password', 'e2e-haslo-demo-12345');
   await page.getByRole('button', { name: 'Zaloguj się' }).click();
   await page.getByRole('link', { name: 'Klienci', exact: true }).click();

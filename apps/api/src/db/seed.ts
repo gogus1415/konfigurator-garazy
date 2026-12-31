@@ -6,7 +6,7 @@ import demoPrices from '@garage/shared/tenants/demo-prices.json';
 import type { Db } from './client';
 import { catalogs, priceLists, tenants, users, type UserRole } from './schema';
 
-/** Creates or refreshes the fictional `demo` tenant (brand "Stalgar – demo"). */
+/** Creates or refreshes the fictional `demo` tenant (brand "Twoja Firma – demo"). */
 export async function seedDemoTenant(db: Db, notifyEmails: string[] = []): Promise<string> {
   const pub = publicTenantSchema.parse(demo);
   const prices = priceListSchema.parse(demoPrices);

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 
-const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="120"><rect x="10" y="20" width="80" height="80" fill="#1D5FA8"/><path d="M24 62 50 38l26 24v26H24z" fill="#fff"/><text x="108" y="78" font-family="sans-serif" font-weight="bold" font-size="54" fill="#1E2226">Stalgar</text></svg>`;
+const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="120"><rect x="10" y="20" width="80" height="80" fill="#1D5FA8"/><path d="M24 62 50 38l26 24v26H24z" fill="#fff"/><text x="108" y="78" font-family="sans-serif" font-weight="bold" font-size="54" fill="#1E2226">Twoja Firma</text></svg>`;
 const shots = process.env.SCREENSHOTS === '1';
 
 async function shot(page: Page, name: string) {
@@ -16,7 +16,7 @@ test('logo, offer with a final price, PDF and order', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/panel/');
-  await page.fill('#email', 'pokaz@stalgar-demo.test');
+  await page.fill('#email', 'pokaz@twoja-firma.test');
   await page.fill('#password', 'e2e-haslo-demo-12345');
   await page.getByRole('button', { name: 'Zaloguj się' }).click();
 
@@ -100,7 +100,7 @@ test('offer without an inquiry takes the design from a configurator link', async
   const link = page.url();
 
   await page.goto('/panel/');
-  await page.fill('#email', 'pokaz@stalgar-demo.test');
+  await page.fill('#email', 'pokaz@twoja-firma.test');
   await page.fill('#password', 'e2e-haslo-demo-12345');
   await page.getByRole('button', { name: 'Zaloguj się' }).click();
   await page.getByRole('link', { name: 'Oferty', exact: true }).click();

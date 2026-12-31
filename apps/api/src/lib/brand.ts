@@ -8,7 +8,7 @@ import type { TenantRecord } from './tenants';
 /** What a demo visitor starts with: a fictional company, so that the first PDF looks complete. */
 export const DEMO_SETTINGS: QuoteSettings = quoteSettingsSchema.parse({
   company: {
-    name: 'Stalgar – demo',
+    name: 'Twoja Firma – demo',
     address: 'ul. Przykładowa 1\n34-600 Limanowa',
     taxId: '000-000-00-00',
     phone: '000 000 100',

@@ -52,7 +52,7 @@ describe('public API', () => {
     const r = await ctx.app.inject('/api/public/tenants/demo');
     expect(r.statusCode).toBe(200);
     const body = r.json();
-    expect(publicTenantSchema.parse(body).theme.brandName).toBe('Stalgar – demo');
+    expect(publicTenantSchema.parse(body).theme.brandName).toBe('Twoja Firma – demo');
     expect(JSON.stringify(body)).not.toContain('wallPerM2');
   });
 
@@ -117,7 +117,7 @@ describe('public API', () => {
 
     await expect.poll(() => ctx.mailer.sent.length).toBe(1);
     const mail = ctx.mailer.sent[0]!;
-    expect(mail.to).toEqual(['biuro@stalgar-demo.test']);
+    expect(mail.to).toEqual(['biuro@twoja-firma.test']);
     expect(mail.replyTo).toBe('jan@example.test');
     expect(mail.subject).toContain(number);
     expect(mail.text).toContain('+48 600 100 200');

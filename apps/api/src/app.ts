@@ -11,6 +11,7 @@ import { panelRoutes } from './routes/panel';
 import { quoteRoutes } from './routes/quotes';
 import { statsRoutes } from './routes/stats';
 import { publicRoutes } from './routes/public';
+import { siteRoutes } from './routes/site';
 import { webRoutes } from './routes/web';
 
 export interface AppDeps {
@@ -57,6 +58,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await customerRoutes(app, deps);
   await statsRoutes(app, deps);
   await adminRoutes(app, deps);
+  await siteRoutes(app, deps);
   await webRoutes(app, deps);
   return app;
 }

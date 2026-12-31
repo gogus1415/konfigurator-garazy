@@ -29,6 +29,12 @@ export function ModelStep() {
   const [product, setProduct] = useState<ProductType>(
     products.includes(config.product) ? config.product : (products[0] ?? 'garage'),
   );
+  // A model chosen from outside (page for companies) brings its own group into view.
+  const [seenPreset, setSeenPreset] = useState(presetId);
+  if (presetId !== seenPreset) {
+    setSeenPreset(presetId);
+    if (presetId && products.includes(config.product)) setProduct(config.product);
+  }
   const shown = presets.filter((p) => p.product === product);
   const attached = config.house !== null;
   const canopies = annexesOf(config).map((a) => a.side);

@@ -452,7 +452,9 @@ describe('isolation', () => {
     await call('PUT', '/settings', a, { accent: '#00AA00', logo: url, quote });
     type S = { accent: string; quote: { company: { name: string } } };
     expect((await call('GET', '/settings', a)).json<S>().quote.company.name).toBe('Firma Gościa');
-    expect((await call('GET', '/settings', b)).json<S>().quote.company.name).toBe('Stalgar – demo');
+    expect((await call('GET', '/settings', b)).json<S>().quote.company.name).toBe(
+      'Twoja Firma – demo',
+    );
     expect((await call('GET', '/tenant', a)).json<{ theme: S }>().theme.accent).toBe('#00AA00');
     expect(await ctx.db.select().from(tenants).where(eq(tenants.slug, 'demo'))).toEqual(before);
 

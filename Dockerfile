@@ -9,6 +9,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .npmrc ./
 COPY apps/api/package.json apps/api/
 COPY apps/configurator/package.json apps/configurator/
 COPY apps/panel/package.json apps/panel/
+COPY apps/site/package.json apps/site/
 COPY packages/shared/package.json packages/shared/
 COPY packages/pricing/package.json packages/pricing/
 COPY packages/garage-model/package.json packages/garage-model/
@@ -18,6 +19,7 @@ COPY . .
 RUN pnpm --filter @garage/api build \
  && pnpm --filter @garage/configurator build \
  && pnpm --filter @garage/panel build \
+ && pnpm --filter @garage/site build \
  && pnpm --filter @garage/embed build
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm --filter @garage/api deploy --legacy --prod /out \
@@ -25,6 +27,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
  && cp -r apps/api/dist apps/api/drizzle /out/ \
  && cp -r apps/configurator/dist /out/static/configurator \
  && cp -r apps/panel/dist /out/static/panel \
+ && cp -r apps/site/dist /out/static/site \
  && cp packages/embed/dist/embed.js /out/static/embed.js
 
 FROM node:22-bookworm-slim

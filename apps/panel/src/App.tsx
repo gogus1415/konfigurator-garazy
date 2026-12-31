@@ -13,6 +13,7 @@ import { TopBar } from './components/TopBar';
 import { QuoteEditor } from './views/QuoteEditor';
 import { QuoteList } from './views/QuoteList';
 import { Settings } from './views/Settings';
+import { Leads } from './views/Leads';
 import { AdminTenant, AdminTenants } from './views/Admin';
 
 export function App() {
@@ -70,6 +71,8 @@ export function App() {
           ) : (
             <AdminTenants />
           )
+        ) : first === 'leads' && me.user.role === 'admin' ? (
+          <Leads />
         ) : route.path[0] === 'inquiries' && route.path[1] ? (
           <InquiryDetail id={route.path[1]} />
         ) : first === 'inquiries' ? (

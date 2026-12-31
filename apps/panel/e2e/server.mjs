@@ -14,6 +14,7 @@ if (!url) throw new Error('DATABASE_URL is required');
 const statics = mkdtempSync(path.join(tmpdir(), 'garage-e2e-'));
 symlinkSync(path.join(root, 'apps/configurator/dist'), path.join(statics, 'configurator'));
 symlinkSync(path.join(root, 'apps/panel/dist'), path.join(statics, 'panel'));
+symlinkSync(path.join(root, 'apps/site/dist'), path.join(statics, 'site'));
 copyFileSync(path.join(root, 'packages/embed/dist/embed.js'), path.join(statics, 'embed.js'));
 const uploads = path.join(statics, 'uploads');
 mkdirSync(uploads);
@@ -46,11 +47,11 @@ execFileSync(
   { stdio: 'inherit' },
 );
 run('migrate.js');
-run('seed.js', [], { DEMO_NOTIFY_EMAILS: 'biuro@stalgar-demo.test' });
-run('cli.js', ['create-user', 'demo', 'panel@stalgar-demo.test'], {
+run('seed.js', [], { DEMO_NOTIFY_EMAILS: 'biuro@twoja-firma.test' });
+run('cli.js', ['create-user', 'demo', 'panel@twoja-firma.test'], {
   NEW_PASSWORD: 'e2e-haslo-panelu-123',
 });
-run('cli.js', ['create-demo', 'demo', 'pokaz@stalgar-demo.test'], {
+run('cli.js', ['create-demo', 'demo', 'pokaz@twoja-firma.test'], {
   NEW_PASSWORD: 'e2e-haslo-demo-12345',
 });
 

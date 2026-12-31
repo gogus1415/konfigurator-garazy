@@ -39,7 +39,7 @@ export async function setup(overrides: Record<string, string> = {}): Promise<Tes
     ...overrides,
   });
   const mailer = new LogMailer();
-  const demoId = await seedDemoTenant(db, ['biuro@stalgar-demo.test']);
+  const demoId = await seedDemoTenant(db, ['biuro@twoja-firma.test']);
   const app = await buildApp({ env, db, mailer, sms: { send: async () => {} } });
   return { app, db, mailer, uploadDir, demoId };
 }

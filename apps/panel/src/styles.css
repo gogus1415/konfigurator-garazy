@@ -1806,3 +1806,64 @@ details summary {
     order: 1;
   }
 }
+
+/* ------------------------------------------------------------ leads */
+.topbar__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--c-accent-strong);
+  color: var(--c-accent-contrast);
+  font-size: 12px;
+}
+.demo-notice__link {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 24px;
+}
+.leads {
+  list-style: none;
+  margin: 0;
+  padding: 0 20px;
+}
+.lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  gap: 8px 24px;
+  align-items: start;
+  padding: 16px 0;
+}
+.lead + .lead {
+  border-top: 1px solid var(--c-line);
+}
+.lead__who,
+.lead__what {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.lead__msg {
+  margin: 6px 0 0;
+  white-space: pre-line;
+}
+.lead__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lead--done .lead__who,
+.lead--done .lead__what {
+  opacity: 0.65;
+}
+@media (max-width: 900px) {
+  .lead {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.check--inline {
+  margin-right: 24px;
+}

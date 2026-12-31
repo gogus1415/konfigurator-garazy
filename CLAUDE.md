@@ -11,7 +11,7 @@ Pracujesz samodzielnie przez wiele dni, bez właściciela przy komputerze. Nie z
 - Produkt: platforma SaaS (multi-tenant) z konfiguratorem 3D garaży blaszanych, wiat i hal, osadzanym na stronach producentów (region Limanowa / Małopolska, ~1000 producentów w Polsce, część sprzedaje też do Niemiec).
 - Klient końcowy (osoba prywatna) konfiguruje garaż w 3D i wysyła zapytanie. Producent widzi zapytania w swoim panelu i sam ustala cenę.
 - **Priorytet nr 1: strona klienta końcowego** – musi wyglądać i działać jak profesjonalny produkt (poziom konfiguratorów samochodowych), bo demo posłuży do prezentacji u pierwszego producenta.
-- Demo działa na fikcyjnym tenancie `demo` (marka „Stalgar – demo”). **Nie używaj nazw, logo ani zdjęć prawdziwych firm.**
+- Demo działa na fikcyjnym tenancie `demo` (marka „Twoja Firma – demo”). **Nie używaj nazw, logo ani zdjęć prawdziwych firm.**
 
 ## 2. Zakres MVP (w kolejności ważności)
 

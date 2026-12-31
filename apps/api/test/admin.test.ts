@@ -27,13 +27,13 @@ beforeAll(async () => {
     role: 'admin',
   });
   await upsertUser(ctx.db, {
-    email: 'biuro@stalgar-demo.test',
+    email: 'biuro@twoja-firma.test',
     password: PASSWORD,
     tenantId: ctx.demoId,
     role: 'producer',
   });
   admin = await login('admin@platforma.test');
-  producer = await login('biuro@stalgar-demo.test');
+  producer = await login('biuro@twoja-firma.test');
 });
 afterAll(async () => teardown(ctx));
 
@@ -94,7 +94,7 @@ describe('admin', () => {
     expect(
       (
         await req(admin, 'POST', '/api/panel/admin/tenants/blachy-nowak/users', {
-          email: 'biuro@stalgar-demo.test',
+          email: 'biuro@twoja-firma.test',
           password: PASSWORD,
         })
       ).statusCode,

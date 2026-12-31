@@ -13,7 +13,9 @@ const NAV = [
   ['customers', 'Klienci'],
   ['settings', 'Firma'],
   ['admin', 'Producenci'],
+  ['leads', 'Zgłoszenia'],
 ] as const;
+const ADMIN_ONLY: string[] = ['admin', 'leads'];
 
 export function TopBar({
   me,
@@ -44,6 +46,18 @@ export function TopBar({
       window.removeEventListener('panel:brand', load);
     };
   }, [tenant]);
+  const isAdmin = me.user.role === 'admin';
+  const [openLeads, setOpenLeads] = useState(0);
+  useEffect(() => {
+    if (!isAdmin) return;
+    const load = () =>
+      void api<{ open: number }>('/admin/leads/count')
+        .then((r) => setOpenLeads(r.open))
+        .catch(() => {});
+    load();
+    window.addEventListener('panel:leads', load);
+    return () => window.removeEventListener('panel:leads', load);
+  }, [isAdmin, section]);
   const toggle = () => {
     const next = mode === 'dark' ? 'light' : 'dark';
     setTheme(next);
@@ -66,11 +80,18 @@ export function TopBar({
         )}
       </a>
       <nav className="topbar__nav" aria-label="Główna nawigacja">
-        {NAV.filter(([id]) => id !== 'admin' || me.user.role === 'admin').map(([id, label]) => (
-          <a key={id} href={`#/${id}`} aria-current={section === id ? 'page' : undefined}>
-            {label}
-          </a>
-        ))}
+        {NAV.filter(([id]) => !ADMIN_ONLY.includes(id) || me.user.role === 'admin').map(
+          ([id, label]) => (
+            <a key={id} href={`#/${id}`} aria-current={section === id ? 'page' : undefined}>
+              {label}
+              {id === 'leads' && openLeads > 0 && (
+                <span className="topbar__count num" aria-label={`do załatwienia: ${openLeads}`}>
+                  {openLeads}
+                </span>
+              )}
+            </a>
+          ),
+        )}
       </nav>
       {me.user.role === 'admin' && (
         <label className="topbar__select">
