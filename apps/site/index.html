@@ -48,11 +48,22 @@
       <section class="hero wrap">
         <h1>Klient sam składa garaż na Twojej stronie. Ty dostajesz gotowe zapytanie.</h1>
         <p class="lead">
-          Konfigurator 3D dla producentów garaży, wiat i kojców. Wpisz nazwę swojej firmy i zobacz,
-          jak wyglądałby u Ciebie.
+          Konfigurator 3D dla producentów garaży, wiat i kojców. Pod Twoją nazwą i w Twoich
+          kolorach.
+        </p>
+
+        <div class="hero__cta">
+          <button class="btn btn--big hero__start" id="m-start" type="button">
+            Wypróbuj konfigurator
+          </button>
+          <a class="btn btn--big hero__call" data-call hidden>Zadzwoń</a>
+        </div>
+        <p class="hero__price" data-pricing hidden>
+          <span class="num" id="h-price-short"></span> <a href="#cena">Zobacz cennik</a>
         </p>
 
         <form class="brand" id="brand" aria-label="Wygląd konfiguratora">
+          <h2 class="brand__title">Ustaw go pod swoją firmę</h2>
           <div class="brand__name">
             <label for="b-name">Nazwa Twojej firmy</label>
             <input
@@ -130,7 +141,10 @@
 
         <div class="mock" id="mock">
           <div class="mock__bar">
-            <span class="mock__brand"><span id="m-name">Twoja firma</span></span>
+            <span class="mock__brand"
+              ><span class="mock__mark" id="m-mark" aria-hidden="true">T</span
+              ><span id="m-name">Twoja firma</span></span
+            >
             <span class="mock__nav" aria-hidden="true">
               <span>Oferta</span><span>Realizacje</span><span class="is-on">Skonfiguruj garaż</span
               ><span>Kontakt</span>
@@ -138,29 +152,34 @@
             <button class="btn mock__close" id="m-close" type="button">Zamknij</button>
           </div>
           <div class="mock__view" id="m-view">
-            <picture>
-              <source
-                media="(max-width: 899px)"
-                srcset="/src/img/konfigurator-telefon.webp"
-                width="780"
-                height="960"
-              />
-              <img
-                src="/src/img/konfigurator.webp"
-                width="1280"
-                height="720"
-                alt="Konfigurator: garaż w 3D po lewej, wybór modelu i wymiarów po prawej"
-                fetchpriority="high"
-              />
-            </picture>
-            <button class="btn btn--primary mock__start" id="m-start" type="button">
-              Uruchom konfigurator
-            </button>
+            <img
+              class="mock__poster"
+              src="/src/img/konfigurator.webp"
+              width="1280"
+              height="720"
+              alt="Konfigurator: garaż w 3D po lewej, wybór modelu i wymiarów po prawej"
+              loading="lazy"
+            />
+            <video
+              class="mock__demo"
+              id="m-demo"
+              poster="/src/img/demo.webp"
+              width="640"
+              height="1034"
+              muted
+              loop
+              playsinline
+              preload="none"
+              aria-label="Animacja: klient poszerza garaż, wybiera kolor blachy i obraca model palcem"
+            ></video>
           </div>
         </div>
+        <button class="link hero__pause" id="m-pause" type="button" hidden>
+          Zatrzymaj animację
+        </button>
         <p class="hint">
-          To działający konfigurator, nie film. Wyślij z niego zapytanie na przykładowe dane, a
-          potem
+          Konfigurator na tej stronie działa naprawdę. Wyślij z niego zapytanie na przykładowe dane,
+          a potem
           <button class="link" type="button" data-demo>znajdź je w panelu demo</button>.
         </p>
       </section>
@@ -235,63 +254,66 @@
         </p>
         <ul class="ready__list">
           <li>
-            <img
-              src="/src/img/marka-modrogar.webp"
-              width="1000"
-              height="616"
-              loading="lazy"
-              alt="Konfigurator marki Modrogar: niebieski, garaż z dachem płaskim"
-            />
+            <picture
+              ><source
+                media="(max-width: 899px)"
+                srcset="/src/img/marka-modrogar-telefon.webp"
+                width="560"
+                height="1212" />
+              <img
+                src="/src/img/marka-modrogar.webp"
+                width="1000"
+                height="616"
+                loading="lazy"
+                alt="Konfigurator marki Modrogar: niebieski, garaż z dachem płaskim"
+            /></picture>
           </li>
           <li>
-            <img
-              src="/src/img/marka-blachotka.webp"
-              width="1000"
-              height="616"
-              loading="lazy"
-              alt="Konfigurator marki Blachotka: czerwony, garaż w kolorze drewna"
-            />
+            <picture
+              ><source
+                media="(max-width: 899px)"
+                srcset="/src/img/marka-blachotka-telefon.webp"
+                width="560"
+                height="1212" />
+              <img
+                src="/src/img/marka-blachotka.webp"
+                width="1000"
+                height="616"
+                loading="lazy"
+                alt="Konfigurator marki Blachotka: czerwony, garaż w kolorze drewna"
+            /></picture>
           </li>
           <li>
-            <img
-              src="/src/img/marka-wiatowisko.webp"
-              width="1000"
-              height="616"
-              loading="lazy"
-              alt="Konfigurator marki Wiatowisko: zielony, wiata na dwa auta"
-            />
+            <picture
+              ><source
+                media="(max-width: 899px)"
+                srcset="/src/img/marka-wiatowisko-telefon.webp"
+                width="560"
+                height="1212" />
+              <img
+                src="/src/img/marka-wiatowisko.webp"
+                width="1000"
+                height="616"
+                loading="lazy"
+                alt="Konfigurator marki Wiatowisko: zielony, wiata na dwa auta"
+            /></picture>
           </li>
           <li>
-            <img
-              src="/src/img/marka-garaznik.webp"
-              width="1000"
-              height="616"
-              loading="lazy"
-              alt="Konfigurator marki Garażnik: grafitowy, garaż z wiatą boczną"
-            />
+            <picture
+              ><source
+                media="(max-width: 899px)"
+                srcset="/src/img/marka-garaznik-telefon.webp"
+                width="560"
+                height="1212" />
+              <img
+                src="/src/img/marka-garaznik.webp"
+                width="1000"
+                height="616"
+                loading="lazy"
+                alt="Konfigurator marki Garażnik: grafitowy, garaż z wiatą boczną"
+            /></picture>
           </li>
         </ul>
-      </section>
-
-      <section class="wrap langs" aria-labelledby="h-langs">
-        <div>
-          <h2 id="h-langs">Klient konfiguruje w swoim języku</h2>
-          <p class="lead">
-            Konfigurator działa dziś po polsku i po niemiecku, a klient przełącza język jednym
-            kliknięciem. W obu językach wyślesz też ofertę PDF.
-          </p>
-          <p>
-            Sprzedajesz do innego kraju? Dodamy kolejny język, na przykład czeski, słowacki albo
-            angielski. <a href="#kontakt">Powiedz, który</a>.
-          </p>
-        </div>
-        <img
-          src="/src/img/niemiecki.webp"
-          width="1280"
-          height="720"
-          loading="lazy"
-          alt="Ten sam konfigurator po niemiecku"
-        />
       </section>
 
       <section class="wrap flow" id="panel" aria-labelledby="h-flow">
@@ -305,13 +327,19 @@
                 klienta. Nie musisz dopytywać o podstawy.
               </p>
             </div>
-            <img
-              src="/src/img/zapytanie.webp"
-              width="1200"
-              height="750"
-              loading="lazy"
-              alt="Zapytanie w panelu: dane klienta, model 3D i specyfikacja garażu"
-            />
+            <picture
+              ><source
+                media="(max-width: 899px)"
+                srcset="/src/img/zapytanie-telefon.webp"
+                width="780"
+                height="1000" />
+              <img
+                src="/src/img/zapytanie.webp"
+                width="1200"
+                height="750"
+                loading="lazy"
+                alt="Zapytanie w panelu: dane klienta, model 3D i specyfikacja garażu"
+            /></picture>
           </li>
           <li>
             <div>
@@ -321,13 +349,19 @@
                 korektę albo rabat. To Ty decydujesz, czy klient zobaczy orientacyjną cenę.
               </p>
             </div>
-            <img
-              src="/src/img/wycena.webp"
-              width="1200"
-              height="750"
-              loading="lazy"
-              alt="Wycena w panelu z rozbiciem na pozycje"
-            />
+            <picture
+              ><source
+                media="(max-width: 899px)"
+                srcset="/src/img/wycena-telefon.webp"
+                width="780"
+                height="1000" />
+              <img
+                src="/src/img/wycena.webp"
+                width="1200"
+                height="750"
+                loading="lazy"
+                alt="Wycena w panelu z rozbiciem na pozycje"
+            /></picture>
           </li>
           <li>
             <div>
@@ -343,14 +377,20 @@
                 <a class="btn" data-offer download="przykladowa-oferta.pdf">Pobierz PDF</a>
               </div>
             </div>
-            <img
-              class="flow__paper"
-              src="/src/img/oferta.webp"
-              width="1200"
-              height="750"
-              loading="lazy"
-              alt="Dwie strony oferty PDF: pozycje z cenami i rysunek z wymiarami"
-            />
+            <picture
+              ><source
+                media="(max-width: 899px)"
+                srcset="/src/img/oferta-telefon.webp"
+                width="780"
+                height="1000" />
+              <img
+                class="flow__paper"
+                src="/src/img/oferta.webp"
+                width="1200"
+                height="750"
+                loading="lazy"
+                alt="Dwie strony oferty PDF: pozycje z cenami i rysunek z wymiarami"
+            /></picture>
           </li>
           <li>
             <div>
@@ -360,13 +400,19 @@
                 zapytań zamieniło się w zamówienia i ile były warte.
               </p>
             </div>
-            <img
-              src="/src/img/start.webp"
-              width="1200"
-              height="750"
-              loading="lazy"
-              alt="Strona startowa panelu: liczba zapytań, ofert i zamówień oraz wykres"
-            />
+            <picture
+              ><source
+                media="(max-width: 899px)"
+                srcset="/src/img/start-telefon.webp"
+                width="780"
+                height="1000" />
+              <img
+                src="/src/img/start.webp"
+                width="1200"
+                height="750"
+                loading="lazy"
+                alt="Strona startowa panelu: liczba zapytań, ofert i zamówień oraz wykres"
+            /></picture>
           </li>
         </ol>
       </section>
@@ -421,10 +467,11 @@
               <li>rodzaj blachy i kolor ścian, dachu oraz obróbek</li>
               <li>bramy, drzwi i okna, przesuwane po ścianie</li>
               <li>wiaty, wnęki, rynny, filc, kotwienie i inne dodatki</li>
+              <li>link do gotowego projektu, który może wysłać rodzinie</li>
             </ul>
           </div>
           <div>
-            <h3>Co dopasowuję do Twojej firmy</h3>
+            <h3>Co dopasowujemy do Twojej firmy</h3>
             <ul class="plain">
               <li>modele, zakresy wymiarów, blachy i kolory</li>
               <li>nowe produkty i elementy, których nie ma w demo</li>
@@ -432,16 +479,28 @@
               <li>cennik, transport, logo i teksty</li>
             </ul>
           </div>
-          <div>
-            <h3>Co przekonuje klienta</h3>
-            <ul class="plain">
-              <li>garaż wstawiony w zdjęcie jego działki, w prawdziwej skali</li>
-              <li>podgląd na podwórku przez aparat telefonu, jeśli telefon to obsługuje</li>
-              <li>wymiary i światło wjazdu widoczne na modelu</li>
-              <li>link do projektu, który może wysłać rodzinie</li>
-            </ul>
-          </div>
         </div>
+      </section>
+
+      <section class="wrap langs" aria-labelledby="h-langs">
+        <div>
+          <h2 id="h-langs">Klient konfiguruje w swoim języku</h2>
+          <p class="lead">
+            Konfigurator działa dziś po polsku i po niemiecku, a klient przełącza język jednym
+            kliknięciem. W obu językach wyślesz też ofertę PDF.
+          </p>
+          <p>
+            Sprzedajesz do innego kraju? Dodamy kolejny język, na przykład czeski, słowacki albo
+            angielski. <a href="#kontakt">Powiedz, który</a>.
+          </p>
+        </div>
+        <img
+          src="/src/img/niemiecki.webp"
+          width="1280"
+          height="720"
+          loading="lazy"
+          alt="Ten sam konfigurator po niemiecku"
+        />
       </section>
 
       <section class="wrap start" aria-labelledby="h-start">
@@ -452,8 +511,10 @@
             <p>Mówisz, co produkujesz, i przesyłasz cennik oraz logo.</p>
           </li>
           <li>
-            <h3>Ustawiam konfigurator</h3>
-            <p>Wprowadzam Twoje produkty, kolory i ceny. Ty sprawdzasz, czy wszystko się zgadza.</p>
+            <h3>Ustawiamy konfigurator</h3>
+            <p>
+              Wprowadzamy Twoje produkty, kolory i ceny. Ty sprawdzasz, czy wszystko się zgadza.
+            </p>
           </li>
           <li>
             <h3>Udostępniasz go klientom</h3>
@@ -522,6 +583,10 @@
           cokolwiek zapłacisz.
         </p>
         <p class="muted" id="p-note" hidden></p>
+        <div class="price__cta">
+          <a class="btn btn--primary btn--big" href="#kontakt">Umów rozmowę</a>
+          <a class="btn btn--big" data-call hidden>Zadzwoń</a>
+        </div>
       </section>
 
       <section class="wrap faq" id="pytania" aria-labelledby="h-faq">
@@ -538,7 +603,7 @@
             <summary>Robię coś, czego nie ma w demo. Da się to dodać?</summary>
             <p>
               Tak, można dodać lub zmienić produkty, elementy i sposób wykonania. Zadzwoń i opisz, o
-              co chodzi, a powiem, co jest potrzebne.
+              co chodzi, a powiemy, co jest potrzebne.
             </p>
           </details>
           <details>
@@ -574,7 +639,9 @@
               <p class="contact__or">Wolisz od razu porozmawiać?</p>
               <a class="contact__phone num" data-phone></a>
               <p class="muted" id="c-hours" hidden></p>
-              <p class="muted">Dawid Janus</p>
+              <p class="muted">
+                Dawid Janus. Rozmawiasz bezpośrednio z osobą, która robi konfigurator.
+              </p>
             </div>
           </div>
           <form id="lead" novalidate>
@@ -612,11 +679,7 @@
                   ></label
                 >
                 <label><input type="radio" name="kind" value="online" /><span>Online</span></label>
-                <label
-                  ><input type="radio" name="kind" value="visit" /><span
-                    >U Ciebie w firmie</span
-                  ></label
-                >
+                <label><input type="radio" name="kind" value="visit" /><span>W firmie</span></label>
               </div>
             </fieldset>
             <div class="two">

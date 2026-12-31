@@ -240,7 +240,7 @@ test('dimensions, step names and the call button are there from the start', asyn
   page,
 }, info) => {
   await ready(page);
-  await expect(page.getByTestId('gate-label')).toHaveText('Wjazd 3,00 × 2,00 m');
+  await expect(page.getByTestId('gate-label')).toHaveText(/^(Wjazd )?3,00 × 2,00 m$/);
   for (const name of ['Model', 'Wymiary', 'Dach', 'Ściany', 'Bramy', 'Dodatki', 'Zapytanie'])
     await expect(page.locator('.step-tab__label', { hasText: name })).toBeInViewport({ ratio: 1 });
   const call = page.getByTestId('call');

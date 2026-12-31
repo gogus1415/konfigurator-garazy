@@ -79,8 +79,7 @@ const [download] = await Promise.all([
 ]);
 await save(await download.path(), 'dzialka', 720, 960);
 
-const phone = await open({ width: 390, height: 844 }, 2);
-await save(await phone.screenshot(), 'konfigurator-telefon', 780, 960);
+const PHONE = { width: 390, height: 844 };
 
 /* The same configurator under invented brands; with OUT_DIR also large versions for ads. */
 const page = await browser.newPage({
@@ -101,6 +100,18 @@ for (const id of ['modrogar', 'blachotka', 'wiatowisko', 'garaznik']) {
   if (process.env.OUT_DIR) writeFileSync(path.join(process.env.OUT_DIR, `${id}.png`), png);
 }
 
+const small = await browser.newPage({ viewport: PHONE, deviceScaleFactor: 2, locale: 'pl-PL' });
+await small.goto(`${base}/dla-firm`);
+await small.addStyleTag({ content: '.mock__close { display: none !important }' });
+for (const id of ['modrogar', 'blachotka', 'wiatowisko', 'garaznik']) {
+  await small.locator(`[data-sample="${id}"]`).click();
+  await small.locator('#m-start').click();
+  await small.locator('.mock__view.is-ready').waitFor();
+  await small.waitForTimeout(3500);
+  await save(await small.screenshot(), `marka-${id}-telefon`, 560, 1212);
+  await small.keyboard.press('Escape');
+}
+
 /* Panel, with the samples every visitor gets. */
 const panel = await browser.newPage({
   viewport: { width: 1200, height: 750 },
@@ -111,7 +122,17 @@ await panel.goto(`${base}/dla-firm`);
 await panel.evaluate(() =>
   fetch('/api/panel/auth/demo', { method: 'POST', headers: { 'x-garage': '1' } }),
 );
-const shot = async (name) => save(await panel.screenshot(), name, 1200, 750);
+/** The same view for wide screens and for a phone. */
+const shot = async (name, reveal) => {
+  await reveal?.();
+  await save(await panel.screenshot(), name, 1200, 750);
+  await panel.setViewportSize({ width: 390, height: 500 });
+  await panel.waitForTimeout(1500);
+  await reveal?.();
+  await save(await panel.screenshot(), `${name}-telefon`, 780, 1000);
+  await panel.setViewportSize({ width: 1200, height: 750 });
+  await panel.waitForTimeout(500);
+};
 const hideNotice = () => panel.addStyleTag({ content: '.demo-notice { display: none }' });
 await panel.goto(`${base}/panel/`);
 await panel.getByTestId('chart').waitFor();
@@ -121,12 +142,19 @@ await panel.getByRole('link', { name: 'Zapytania', exact: true }).click();
 await panel.getByTestId('inquiry-table').locator('tbody tr').first().click();
 await panel.locator('.viewer canvas').waitFor();
 await panel.waitForTimeout(3000);
-await shot('zapytanie');
-await panel
-  .getByRole('heading', { name: 'Wycena wewnętrzna' })
-  .first()
-  .evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 90));
-await shot('wycena');
+// On a phone the model is further down.
+await shot('zapytanie', () =>
+  panel.locator('.viewer').evaluate((el) => {
+    if (window.innerWidth < 600)
+      window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 110);
+  }),
+);
+await shot('wycena', () =>
+  panel
+    .getByRole('heading', { name: 'Wycena wewnętrzna' })
+    .first()
+    .evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 90)),
+);
 
 /* A sample offer made in the panel, with 3D pictures: the PDF itself, its first page and drawing. */
 await panel.getByTestId('create-quote').click();
@@ -164,4 +192,17 @@ await sharp({ create: { width: 1200, height: h, channels: 3, background: '#EEF0F
   ])
   .webp({ quality: 84 })
   .toFile(path.join(out, 'oferta.webp'));
+await sharp({ create: { width: 780, height: 1000, channels: 3, background: '#EEF0F2' } })
+  .composite([
+    {
+      input: await sharp(path.join(tmp, pages[0]))
+        .resize({ width: 700 })
+        .extract({ left: 0, top: 0, width: 700, height: 960 })
+        .toBuffer(),
+      left: 40,
+      top: 40,
+    },
+  ])
+  .webp({ quality: 84 })
+  .toFile(path.join(out, 'oferta-telefon.webp'));
 await browser.close();

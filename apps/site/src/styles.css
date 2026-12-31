@@ -1,4 +1,6 @@
 :root {
+  /* The visitor's own colour, changed by the form. */
+  --brand: #d9480f;
   --accent: #c4410d;
   --text: #1e2226;
   --muted: #5b636b;
@@ -225,6 +227,12 @@ main > .wrap {
 .top__phone {
   font-weight: 600;
 }
+.price__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
 
 /* ------------------------------------------------------------ hero */
 main > .hero {
@@ -356,7 +364,6 @@ textarea {
   cursor: pointer;
 }
 .mock {
-  --brand: #d9480f;
   margin-top: 24px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
@@ -373,6 +380,9 @@ textarea {
   border-bottom: 1px solid var(--line);
 }
 .mock__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
   overflow: hidden;
   font-size: 21px;
@@ -385,6 +395,27 @@ textarea {
   height: 44px;
   object-fit: contain;
   object-position: left;
+}
+.mock__brand > :last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mock__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius);
+  background: var(--brand);
+  color: var(--on-brand, #fff);
+  font-size: 20px;
+}
+.brand__title,
+.mock__demo,
+.hero__cta,
+.hero__price {
+  display: none;
 }
 .mock__nav {
   display: flex;
@@ -410,7 +441,7 @@ textarea {
   height: 720px;
   background: var(--scene);
 }
-.mock__view picture img {
+.mock__poster {
   width: 100%;
   height: 720px;
   object-fit: cover;
@@ -427,8 +458,11 @@ textarea {
 .mock__view.is-ready iframe {
   visibility: visible;
 }
-.mock__start {
-  display: none;
+.hero__start,
+.hero__start:hover {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand, #fff);
 }
 .hint {
   margin-top: 16px;
@@ -596,8 +630,8 @@ textarea {
 }
 .cols {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 40px 48px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px 64px;
   margin-top: 56px;
 }
 .plain {
@@ -859,7 +893,6 @@ form#lead {
   .ways,
   .ar,
   .langs,
-  .ready__list,
   .faq,
   .contact__in {
     grid-template-columns: minmax(0, 1fr);
@@ -897,17 +930,76 @@ form#lead {
   .mock__nav {
     display: none;
   }
-  .mock__view,
-  .mock__view picture img {
-    height: min(480px, 110vw);
+  /* The model comes first, the settings follow; the configurator opens full screen. */
+  .hero {
+    display: flex;
+    flex-direction: column;
   }
-  .mock__start {
-    display: inline-flex;
-    position: absolute;
-    left: 16px;
-    right: 16px;
-    bottom: 16px;
-    min-height: 52px;
+  .hero .brand {
+    order: 1;
+    margin-top: 40px;
+  }
+  .brand__title {
+    display: block;
+    flex-basis: 100%;
+    font-size: 20px;
+  }
+  .hero .lead {
+    margin-top: 12px;
+  }
+  .mock:not(.is-full) {
+    width: min(300px, 78vw);
+    margin: 28px auto 0;
+    border: 8px solid var(--text);
+    border-radius: 36px;
+  }
+  .mock__bar {
+    height: 56px;
+    padding: 0 16px;
+  }
+  .mock__brand {
+    font-size: 18px;
+  }
+  .mock__mark {
+    width: 32px;
+    height: 32px;
+    font-size: 18px;
+  }
+  .mock__view {
+    height: auto;
+  }
+  .mock__poster,
+  .is-full .mock__demo {
+    display: none;
+  }
+  .mock__demo {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .hero__cta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    margin-top: 20px;
+  }
+  .hero__start {
+    padding: 0 12px;
+  }
+  .hero__pause {
+    align-self: center;
+    margin-top: 4px;
+    min-height: 44px;
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .hero__price {
+    display: block;
+    margin-top: 12px;
+    font-size: 15px;
+  }
+  .langs img {
+    display: none;
   }
   .mock.is-full {
     position: fixed;
@@ -931,9 +1023,6 @@ form#lead {
     flex: 1;
     height: auto;
   }
-  .is-full .mock__start {
-    display: none;
-  }
   .mock:not(.is-full) iframe {
     visibility: hidden;
   }
@@ -945,6 +1034,11 @@ form#lead {
   .top__cta {
     display: none;
   }
+  .top__phone {
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+  }
   .two {
     grid-template-columns: 1fr;
   }
@@ -954,5 +1048,12 @@ form#lead {
   }
   .swatches {
     flex-wrap: wrap;
+  }
+  .ready__list {
+    gap: 12px;
+  }
+  .ways pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 }
