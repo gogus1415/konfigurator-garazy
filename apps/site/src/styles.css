@@ -200,19 +200,10 @@ main > .wrap {
   height: 64px;
 }
 .logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   margin-right: auto;
-  font-size: 19px;
-  font-weight: 600;
-  text-decoration: none;
 }
-.logo svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.5;
-  stroke-linejoin: round;
+.logo img {
+  display: block;
 }
 .top__nav {
   display: flex;
@@ -457,6 +448,33 @@ textarea {
   gap: 24px;
 }
 .ready__list img {
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+
+/* ------------------------------------------------------------ AR film, languages */
+.film,
+.langs {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: 32px 64px;
+}
+.film[hidden] {
+  display: none;
+}
+.film video {
+  justify-self: center;
+  max-width: 100%;
+  max-height: min(640px, 80vh);
+  border-radius: 8px;
+  background: var(--text);
+}
+.langs p + p {
+  margin-top: 16px;
+}
+.langs img {
   width: 100%;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
@@ -802,6 +820,8 @@ form#lead {
   .start__list,
   .price__in,
   .ways,
+  .film,
+  .langs,
   .ready__list,
   .faq,
   .contact__in {

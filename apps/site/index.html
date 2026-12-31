@@ -19,10 +19,7 @@
       content="Zobacz, jak wyglądałby na stronie Twojej firmy: z Twoją nazwą, kolorem i logo."
     />
     <meta property="og:image" content="https://zlozgaraz.pl/dla-firm/podglad.jpg" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 28V13L16 5l12 8v15z' fill='none' stroke='%231e2226' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M10 28v-9h12v9' fill='none' stroke='%231e2226' stroke-width='2.5'/%3E%3C/svg%3E"
-    />
+    <link rel="icon" type="image/svg+xml" href="/ikona.svg" />
     <link rel="stylesheet" href="/src/styles.css" />
     <script id="site-data" type="application/json">
       {}
@@ -33,11 +30,7 @@
     <header class="top">
       <div class="wrap top__in">
         <a class="logo" href="/dla-firm">
-          <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-            <path d="M4 28V13L16 5l12 8v15z" />
-            <path d="M10 28v-9h12v9" />
-          </svg>
-          zlozgaraz
+          <img src="/src/img/zlozgaraz.svg" alt="zlozgaraz.pl" width="164" height="36" />
         </a>
         <nav class="top__nav" aria-label="Na tej stronie">
           <a href="#panel">Panel</a>
@@ -171,6 +164,26 @@
         </p>
       </section>
 
+      <section class="wrap film" id="film" aria-labelledby="h-film" hidden>
+        <div>
+          <h2 id="h-film">Klient widzi garaż na swoim podwórku</h2>
+          <p class="lead">
+            Kieruje aparat telefonu na działkę i ogląda skonfigurowany garaż w prawdziwej skali.
+            Działa w przeglądarce, bez instalowania aplikacji, na telefonach z obsługą AR. Na innych
+            klient wstawia garaż w zdjęcie działki.
+          </p>
+        </div>
+        <video
+          id="film-video"
+          controls
+          muted
+          loop
+          playsinline
+          preload="metadata"
+          aria-label="Film: garaż z konfiguratora oglądany na podwórku przez telefon"
+        ></video>
+      </section>
+
       <section class="wrap ready" aria-labelledby="h-ready">
         <h2 id="h-ready">Gotowy produkt, tylko w Twoich barwach</h2>
         <p class="lead">
@@ -215,6 +228,27 @@
             />
           </li>
         </ul>
+      </section>
+
+      <section class="wrap langs" aria-labelledby="h-langs">
+        <div>
+          <h2 id="h-langs">Klient konfiguruje w swoim języku</h2>
+          <p class="lead">
+            Konfigurator działa dziś po polsku i po niemiecku, a klient przełącza język jednym
+            kliknięciem. W obu językach wyślesz też ofertę PDF.
+          </p>
+          <p>
+            Sprzedajesz do innego kraju? Dodamy kolejny język, na przykład czeski, słowacki albo
+            angielski. <a href="#kontakt">Powiedz, który</a>.
+          </p>
+        </div>
+        <img
+          src="/src/img/niemiecki.webp"
+          width="1280"
+          height="720"
+          loading="lazy"
+          alt="Ten sam konfigurator po niemiecku"
+        />
       </section>
 
       <section class="wrap flow" id="panel" aria-labelledby="h-flow">
@@ -463,9 +497,10 @@
             </p>
           </details>
           <details>
-            <summary>Sprzedaję też do Niemiec. Czy jest wersja niemiecka?</summary>
+            <summary>Sprzedaję też za granicę. W jakich językach to działa?</summary>
             <p>
-              Konfigurator i oferta PDF działają po polsku i po niemiecku. Panel jest po polsku.
+              Konfigurator i oferta PDF działają po polsku i po niemiecku, kolejne języki można
+              dodać. Panel jest po polsku.
             </p>
           </details>
           <details>

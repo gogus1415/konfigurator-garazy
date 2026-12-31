@@ -6,6 +6,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { tenantSlugSchema } from '@garage/shared';
 import type { AppDeps } from '../app';
 import { findTenantBySlug } from '../lib/tenants';
+import { filmUrl } from '../lib/film';
 import { loadSiteSettings, publicSite } from './site';
 
 /** Settings placeholder in the page for companies. */
@@ -58,7 +59,9 @@ export async function webRoutes(app: FastifyInstance, deps: AppDeps) {
     });
     app.get('/dla-firm/', async (_req, reply) => reply.redirect('/dla-firm'));
     app.get('/dla-firm', async (_req, reply) => {
-      const data = JSON.stringify(publicSite(await loadSiteSettings(deps.db)));
+      const data = JSON.stringify(
+        publicSite(await loadSiteSettings(deps.db), await filmUrl(deps.env.UPLOAD_DIR)),
+      );
       const body = siteHtml.replace(SITE_DATA, (_m, open: string) => {
         return `${open}${data.replace(/</g, '\\u003c')}</script>`;
       });

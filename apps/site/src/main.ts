@@ -14,6 +14,8 @@ interface SiteData {
   phone?: string;
   hours?: string;
   company?: string;
+  /** Address of the AR film; the section stays hidden without it. */
+  film?: string | null;
   pricing?: {
     setup: number | null;
     monthly: number;
@@ -279,6 +281,34 @@ for (const b of all<HTMLButtonElement>('[data-demo]'))
       b.disabled = false;
     }
   });
+
+/* ---------------------------------------------------------------- AR film */
+
+if (site.film) {
+  const video = $<HTMLVideoElement>('film-video');
+  // The fragment makes iPhones show the first frame instead of an empty box.
+  video.src = `${site.film}#t=0.1`;
+  $('film').hidden = false;
+  // Plays silently while on screen, unless the visitor prefers no motion or paused it.
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let ours = false;
+    let stopped = false;
+    video.addEventListener('pause', () => {
+      if (!ours) stopped = true;
+      ours = false;
+    });
+    new IntersectionObserver(
+      ([e]) => {
+        if (e!.isIntersecting && !stopped) void video.play().catch(() => {});
+        else if (!e!.isIntersecting && !video.paused) {
+          ours = true;
+          video.pause();
+        }
+      },
+      { threshold: 0.5 },
+    ).observe(video);
+  }
+}
 
 /* ---------------------------------------------------------------- contact form */
 

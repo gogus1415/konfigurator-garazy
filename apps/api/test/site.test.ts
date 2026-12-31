@@ -127,6 +127,31 @@ describe('page for companies', () => {
     expect((await call('DELETE', url, admin)).statusCode).toBe(404);
   });
 
+  it('shows the AR film only once the platform owner adds one', async () => {
+    const url = '/api/panel/admin/site/film';
+    const mp4 = Buffer.from('\0\0\0\x18ftypmp42 film na próbę', 'latin1');
+    const put = (cookie: string, body: Buffer) =>
+      ctx.app.inject({
+        method: 'PUT',
+        url,
+        headers: { ...H, cookie, 'content-type': 'video/mp4' },
+        payload: body,
+      });
+    expect(await page()).toContain('"film":null');
+    expect((await put(await login('biuro@example.test'), mp4)).statusCode).toBe(403);
+    const admin = await login('admin@example.test');
+    expect((await put(admin, Buffer.from('to nie jest film mp4'))).statusCode).toBe(400);
+    const film = (await put(admin, mp4)).json<{ url: string }>().url;
+    expect(await page()).toContain(`"film":"${film}"`);
+    const part = await ctx.app.inject({ url: film, headers: { range: 'bytes=4-7' } });
+    expect(part.statusCode).toBe(206);
+    expect(part.headers['content-type']).toBe('video/mp4');
+    expect(part.body).toBe('ftyp');
+    expect((await call('DELETE', url, admin)).statusCode).toBe(200);
+    expect(await page()).toContain('"film":null');
+    expect((await ctx.app.inject(film)).statusCode).toBe(404);
+  });
+
   it('deletes old requests', async () => {
     await call('POST', '/api/public/leads', '', LEAD);
     await call('POST', '/api/public/leads', '', { ...LEAD, name: 'Stary Wpis' });
