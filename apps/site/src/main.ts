@@ -8,6 +8,7 @@ import blachotka from './img/logo-blachotka.svg?raw';
 import garaznik from './img/logo-garaznik.svg?raw';
 import modrogar from './img/logo-modrogar.svg?raw';
 import wiatowisko from './img/logo-wiatowisko.svg?raw';
+import demoFilm from './img/demo.mp4';
 import offer from './przykladowa-oferta.pdf';
 
 /** Filled in by the API (see publicSite in apps/api/src/routes/site.ts). */
@@ -47,6 +48,10 @@ if (site.phone) {
     a.setAttribute('aria-label', `Zadzwoń: ${site.phone}`);
     a.hidden = false;
   }
+  for (const a of all<HTMLAnchorElement>('[data-call]')) {
+    a.href = `tel:${site.phone.replace(/[^+\d]/g, '')}`;
+    a.hidden = false;
+  }
   for (const el of all('[data-phone-box]')) el.hidden = false;
   show($('c-hours'), site.hours ?? '');
 }
@@ -69,7 +74,35 @@ if (site.pricing) {
       : 'Sprawdzasz konfigurator bez opłaty miesięcznej.';
     $('p-monthly-label').textContent = 'Potem co miesiąc';
   }
+  $('h-price-short').textContent =
+    `${monthlyFrom ? 'Od ' : ''}${zl(monthly)}${vat} miesięcznie${freeMonths === 1 && freeFor ? `, pierwszy miesiąc 0 zł dla ${freeFor} firm` : ''}.`;
   show($('p-note'), note);
+}
+
+/**
+ * Plays a silent film while it is on screen, unless the visitor prefers no motion or paused it.
+ * When the phone refuses (iPhone in low power mode), the first picture simply stays.
+ */
+function playOnScreen(video: HTMLVideoElement): boolean {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  let ours = false;
+  let stopped = false;
+  video.addEventListener('pause', () => {
+    if (!ours) stopped = true;
+    ours = false;
+  });
+  video.addEventListener('play', () => (stopped = false));
+  new IntersectionObserver(
+    ([e]) => {
+      if (e!.isIntersecting && !stopped) void video.play().catch(() => {});
+      else if (!e!.isIntersecting && !video.paused) {
+        ours = true;
+        video.pause();
+      }
+    },
+    { threshold: 0.4 },
+  ).observe(video);
+  return true;
 }
 
 /* ---------------------------------------------------------------- live preview */
@@ -88,8 +121,19 @@ const brand = { name: '', accent: DEFAULT_COLOR, logo: '' };
 let preset = '';
 let frame: HTMLIFrameElement | null = null;
 
+/** White or dark text, whichever reads better on the colour (WCAG contrast). */
+function readableOn(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! > 0.21 ? '#1E2226' : '#FFFFFF';
+}
+
+const mock = $('mock');
 function paint() {
-  $('mock').style.setProperty('--brand', brand.accent);
+  const { style } = document.documentElement;
+  style.setProperty('--brand', brand.accent);
   const label = brand.name || 'Twoja firma';
   const box = $('m-name');
   if (brand.logo) {
@@ -98,6 +142,11 @@ function paint() {
     img.alt = label;
     box.replaceChildren(img);
   } else box.textContent = label;
+  // Without a logo the first letter on the brand colour stands in for it.
+  const mark = $('m-mark');
+  mark.hidden = !!brand.logo;
+  mark.textContent = label.charAt(0).toUpperCase();
+  style.setProperty('--on-brand', readableOn(brand.accent));
   frame?.contentWindow?.postMessage(
     {
       source: 'garage-site',
@@ -131,9 +180,23 @@ function startFrame() {
   $('m-view').append(frame);
 }
 
+// On a phone a short film stands in for the live configurator; wide screens never load it.
+const demo = $<HTMLVideoElement>('m-demo');
+const startDemo = () => {
+  if (demo.src) return;
+  demo.src = demoFilm;
+  if (!playOnScreen(demo)) return;
+  const pause = $('m-pause');
+  pause.addEventListener('click', () => (demo.paused ? void demo.play() : demo.pause()));
+  demo.addEventListener('playing', () => {
+    pause.hidden = false;
+    pause.textContent = 'Zatrzymaj animację';
+  });
+  demo.addEventListener('pause', () => (pause.textContent = 'Włącz animację'));
+};
+
 // On a phone the 3D scene would catch the finger while scrolling, so there it opens full screen.
 const wide = window.matchMedia('(min-width: 900px)');
-const mock = $('mock');
 const setFull = (on: boolean) => {
   mock.classList.toggle('is-full', on);
   document.documentElement.classList.toggle('no-scroll', on);
@@ -150,7 +213,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && mock.classList.contains('is-full')) setFull(false);
 });
 const autoStart = () => {
-  if (!wide.matches) return;
+  if (!wide.matches) return startDemo();
   if (mock.classList.contains('is-full')) setFull(false);
   startFrame();
 };
@@ -215,11 +278,39 @@ logoInput.addEventListener('change', () => {
 });
 
 /** Invented brands: one tap shows the same product in different colours. */
-const SAMPLES: Record<string, { name: string; accent: string; svg: string; preset: string }> = {
-  modrogar: { name: 'Modrogar', accent: '#13447C', svg: modrogar, preset: 'modern-plaski' },
-  blachotka: { name: 'Blachotka', accent: '#B3121D', svg: blachotka, preset: 'klasyczny' },
-  wiatowisko: { name: 'Wiatowisko', accent: '#1F6B3A', svg: wiatowisko, preset: 'wiata-podwojna' },
-  garaznik: { name: 'Garażnik', accent: '#383E42', svg: garaznik, preset: 'garaz-wiatka' },
+const SAMPLES: Record<
+  string,
+  {
+    name: string;
+    accent: string;
+    svg: string;
+    preset: string;
+  }
+> = {
+  modrogar: {
+    name: 'Modrogar',
+    accent: '#13447C',
+    svg: modrogar,
+    preset: 'modern-plaski',
+  },
+  blachotka: {
+    name: 'Blachotka',
+    accent: '#B3121D',
+    svg: blachotka,
+    preset: 'klasyczny',
+  },
+  wiatowisko: {
+    name: 'Wiatowisko',
+    accent: '#1F6B3A',
+    svg: wiatowisko,
+    preset: 'wiata-podwojna',
+  },
+  garaznik: {
+    name: 'Garażnik',
+    accent: '#383E42',
+    svg: garaznik,
+    preset: 'garaz-wiatka',
+  },
 };
 const samples = all<HTMLButtonElement>('[data-sample]');
 const markSample = (id: string) => {
@@ -291,25 +382,7 @@ if (site.film) {
   video.src = `${site.film}#t=0.1`;
   video.hidden = false;
   $('ar-img').hidden = true;
-  // Plays silently while on screen, unless the visitor prefers no motion or paused it.
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    let ours = false;
-    let stopped = false;
-    video.addEventListener('pause', () => {
-      if (!ours) stopped = true;
-      ours = false;
-    });
-    new IntersectionObserver(
-      ([e]) => {
-        if (e!.isIntersecting && !stopped) void video.play().catch(() => {});
-        else if (!e!.isIntersecting && !video.paused) {
-          ours = true;
-          video.pause();
-        }
-      },
-      { threshold: 0.5 },
-    ).observe(video);
-  }
+  playOnScreen(video);
 }
 
 /* ---------------------------------------------------------------- contact form */

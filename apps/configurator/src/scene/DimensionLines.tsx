@@ -192,7 +192,7 @@ export function DimensionLines() {
             key={o.id}
             config={config}
             opening={o}
-            text={`${t('dim.clearOpening')} ${formatNumber(lang, o.width)} × ${m(o.height)}`}
+            text={`${compact ? '' : `${t('dim.clearOpening')} `}${formatNumber(lang, o.width)} × ${m(o.height)}`}
           />
         ))}
     </group>

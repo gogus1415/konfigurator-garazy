@@ -18,6 +18,9 @@ test('company tries the configurator under its own name and enters the demo pane
   await expect(page.locator('#p-free')).toContainText('Dla pierwszych 5 firm');
   await expect(page.locator('.contact__phone')).toHaveAttribute('href', 'tel:603197643');
 
+  // On a phone a short film stands in for the configurator; wide screens do not load it.
+  if (mobile) await expect(page.locator('#m-demo')).toHaveAttribute('src', /demo.*\.mp4$/);
+  else await expect(page.locator('#m-demo')).not.toHaveAttribute('src', /./);
   // Without a film the picture stands in for it.
   await expect(page.locator('#film-video')).toBeHidden();
   await expect(page.locator('#ar-img')).toBeVisible();
@@ -27,7 +30,7 @@ test('company tries the configurator under its own name and enters the demo pane
   expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
 
   await page.getByRole('button', { name: 'Wiatowisko' }).click();
-  if (mobile) await page.getByRole('button', { name: 'Uruchom konfigurator' }).click();
+  if (mobile) await page.getByRole('button', { name: 'Wypróbuj konfigurator' }).click();
   const app = page.frameLocator('iframe[title="Konfigurator garażu 3D"]');
   await expect(app.getByRole('img', { name: 'Wiatowisko' }).first()).toBeVisible();
   await expect(app.getByTestId('summary-bar')).toContainText('6,00 × 5,50 m');
@@ -41,7 +44,7 @@ test('company tries the configurator under its own name and enters the demo pane
   ).toBeLessThanOrEqual(0);
   if (shots) {
     for (const img of await page.locator('img[loading="lazy"]').all())
-      await img.scrollIntoViewIfNeeded();
+      if (await img.isVisible()) await img.scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(1500);
     await page.screenshot({
