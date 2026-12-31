@@ -454,22 +454,58 @@ textarea {
 }
 
 /* ------------------------------------------------------------ AR film, languages */
-.film,
+/* Text on the left, the film or picture on the right; on a phone the picture follows the claim. */
+.ar {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-rows: auto 1fr;
+  gap: 32px 64px;
+}
+.ar .lead {
+  color: var(--text);
+}
+.ar__media {
+  grid-area: 1 / 2 / 3 / 3;
+  justify-self: center;
+}
+.ar__media > * {
+  width: auto;
+  max-width: 100%;
+  max-height: min(720px, 82vh);
+  border: 8px solid var(--text);
+  border-radius: 28px;
+  background: var(--text);
+}
+.ar__text h3:not(:first-child) {
+  margin-top: 28px;
+}
+.ar__text > p {
+  max-width: 60ch;
+  margin-top: 8px;
+  color: var(--muted);
+}
+.ar__devices {
+  margin: 12px 0 0;
+}
+.ar__devices div {
+  display: grid;
+  grid-template-columns: 9em minmax(0, 1fr);
+  gap: 0 24px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.ar__devices dt {
+  font-weight: 500;
+}
+.ar__devices dd {
+  margin: 0;
+  color: var(--muted);
+}
 .langs {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   align-items: center;
   gap: 32px 64px;
-}
-.film[hidden] {
-  display: none;
-}
-.film video {
-  justify-self: center;
-  max-width: 100%;
-  max-height: min(640px, 80vh);
-  border-radius: 8px;
-  background: var(--text);
 }
 .langs p + p {
   margin-top: 16px;
@@ -591,45 +627,46 @@ textarea {
   margin-top: 8px;
   color: var(--muted);
 }
-.price__in,
 .faq {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 32px 64px;
 }
-.price__in {
-  margin-top: 24px;
-  align-items: start;
-}
-.price dl {
-  margin: 0;
-}
-.price dl div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 24px;
-  padding: 18px 0;
-  border-top: 1px solid var(--line-strong);
-}
-.price dl div:last-child {
+.price__list {
+  margin: 32px 0 0;
   border-bottom: 1px solid var(--line-strong);
 }
-.price dd {
+.price__list div {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) minmax(0, 6fr);
+  align-items: baseline;
+  gap: 4px 32px;
+  padding: 20px 0;
+  border-top: 1px solid var(--line-strong);
+}
+.price__list dt {
+  font-weight: 500;
+}
+.price__list dd {
   margin: 0;
-  font-size: 26px;
+  color: var(--muted);
+}
+.price__list .price__sum {
+  font-size: 28px;
+  line-height: 1.2;
   font-weight: 600;
   letter-spacing: -0.01em;
+  color: var(--text);
 }
-.price__in + p,
 .price > p {
   max-width: 75ch;
   margin-top: 20px;
 }
-.price .price__free {
-  font-size: 20px;
-  font-weight: 500;
+.flow__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
 }
 .ways {
   display: grid;
@@ -818,14 +855,24 @@ form#lead {
   .flow__list li,
   .cols,
   .start__list,
-  .price__in,
+  .price__list div,
   .ways,
-  .film,
+  .ar,
   .langs,
   .ready__list,
   .faq,
   .contact__in {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .ar {
+    grid-template-rows: none;
+  }
+  .ar__media {
+    grid-area: auto;
+  }
+  .ar__devices div {
+    grid-template-columns: 7.5em minmax(0, 1fr);
+    gap: 0 16px;
   }
   .flow__list li {
     gap: 20px;

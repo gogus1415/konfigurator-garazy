@@ -33,6 +33,7 @@
           <img src="/src/img/zlozgaraz.svg" alt="zlozgaraz.pl" width="164" height="36" />
         </a>
         <nav class="top__nav" aria-label="Na tej stronie">
+          <a href="#ar">AR</a>
           <a href="#panel">Panel</a>
           <a href="#oferta">Produkty</a>
           <a href="#cena" data-pricing hidden>Cena</a>
@@ -164,24 +165,66 @@
         </p>
       </section>
 
-      <section class="wrap film" id="film" aria-labelledby="h-film" hidden>
-        <div>
-          <h2 id="h-film">Klient widzi garaż na swoim podwórku</h2>
+      <section class="wrap ar" id="ar" aria-labelledby="h-ar">
+        <div class="ar__head">
+          <h2 id="h-ar">Klient widzi garaż na swojej działce, zanim go zamówi</h2>
           <p class="lead">
-            Kieruje aparat telefonu na działkę i ogląda skonfigurowany garaż w prawdziwej skali.
-            Działa w przeglądarce, bez instalowania aplikacji, na telefonach z obsługą AR. Na innych
-            klient wstawia garaż w zdjęcie działki.
+            Tym się wyróżniasz. W konfiguratorach konkurencji, które sprawdziliśmy, nie znaleźliśmy
+            ani podglądu przez aparat, ani wstawiania garażu we własne zdjęcie. U Ciebie klient ma
+            jedno i drugie.
           </p>
         </div>
-        <video
-          id="film-video"
-          controls
-          muted
-          loop
-          playsinline
-          preload="metadata"
-          aria-label="Film: garaż z konfiguratora oglądany na podwórku przez telefon"
-        ></video>
+        <div class="ar__media">
+          <video
+            id="film-video"
+            controls
+            muted
+            loop
+            playsinline
+            preload="metadata"
+            aria-label="Film: garaż z konfiguratora oglądany na działce przez telefon"
+            hidden
+          ></video>
+          <img
+            id="ar-img"
+            src="/src/img/dzialka.webp"
+            width="720"
+            height="960"
+            loading="lazy"
+            alt="Garaż z konfiguratora wstawiony w widok podjazdu, w prawdziwej skali"
+          />
+        </div>
+        <div class="ar__text">
+          <h3>Przez aparat telefonu (AR)</h3>
+          <p>
+            Klient kieruje telefon na podwórko i stawia garaż tam, gdzie ma stanąć. Model ma
+            prawdziwe wymiary, można go obejść i obejrzeć z każdej strony.
+          </p>
+          <h3>Na własnym zdjęciu</h3>
+          <p>
+            Klient robi zdjęcie działki albo wybiera je z galerii i przesuwa po nim garaż w
+            prawdziwej skali. Gotowe zdjęcie dostajesz razem z zapytaniem.
+          </p>
+          <h3>Na czym to działa</h3>
+          <dl class="ar__devices">
+            <div>
+              <dt>iPhone i iPad</dt>
+              <dd>AR prosto z przeglądarki, bez dodatkowej aplikacji</dd>
+            </div>
+            <div>
+              <dt>Android</dt>
+              <dd>AR w Chrome na telefonach, które obsługują Google ARCore</dd>
+            </div>
+            <div>
+              <dt>Telefon bez AR</dt>
+              <dd>garaż na zdjęciu działki</dd>
+            </div>
+            <div>
+              <dt>Komputer</dt>
+              <dd>garaż na zdjęciu oraz kod QR, który otwiera ten sam projekt na telefonie</dd>
+            </div>
+          </dl>
+        </div>
       </section>
 
       <section class="wrap ready" aria-labelledby="h-ready">
@@ -293,6 +336,12 @@
                 Pozycje wypełniają się z zapytania. W dokumencie jest zdjęcie 3D, rysunek z
                 wymiarami i miejsce na podpis klienta.
               </p>
+              <div class="flow__links">
+                <a class="btn" data-offer target="_blank" rel="noopener"
+                  >Otwórz przykładową ofertę</a
+                >
+                <a class="btn" data-offer download="przykladowa-oferta.pdf">Pobierz PDF</a>
+              </div>
             </div>
             <img
               class="flow__paper"
@@ -440,34 +489,37 @@
 
       <section class="wrap price" id="cena" data-pricing hidden aria-labelledby="h-price">
         <h2 id="h-price">Cena</h2>
-        <div class="price__in">
-          <dl>
-            <div data-setup>
-              <dt>Uruchomienie, jednorazowo</dt>
-              <dd class="num" id="p-setup"></dd>
-            </div>
-            <div>
-              <dt>Abonament</dt>
-              <dd class="num" id="p-monthly"></dd>
-            </div>
-          </dl>
-          <div>
-            <h3>Utrzymanie jest po naszej stronie</h3>
-            <ul class="plain">
-              <li>stały koszt co miesiąc, bez dopłat za serwer i domenę konfiguratora</li>
-              <li>aktualizacje i nowe funkcje w abonamencie</li>
-              <li>nie potrzebujesz informatyka</li>
-            </ul>
+        <dl class="price__list">
+          <div data-setup>
+            <dt>Na start</dt>
+            <dd class="price__sum num" id="p-setup"></dd>
+            <dd>Jednorazowo. Wprowadzamy Twoje produkty, cennik, logo i kolory.</dd>
           </div>
-        </div>
-        <p class="price__free" id="p-free" hidden></p>
+          <div id="p-free" hidden>
+            <dt id="p-free-label"></dt>
+            <dd class="price__sum num">0 zł</dd>
+            <dd id="p-free-for"></dd>
+          </div>
+          <div>
+            <dt id="p-monthly-label">Co miesiąc</dt>
+            <dd class="price__sum num" id="p-monthly"></dd>
+            <dd>
+              Stały koszt. Serwer, domena konfiguratora, opieka i aktualizacje są w cenie. Nie
+              potrzebujesz informatyka.
+            </dd>
+          </div>
+          <div>
+            <dt>Na wyłączność</dt>
+            <dd class="price__sum">do ustalenia</dd>
+            <dd>
+              Konfigurator można kupić na wyłączność.
+              <a href="#kontakt">Porozmawiajmy o warunkach</a>.
+            </dd>
+          </div>
+        </dl>
         <p>
-          Uruchomienie obejmuje wprowadzenie Twoich produktów, cennika i wyglądu. Zakres nietypowych
-          elementów i zmian technicznych ustalamy w rozmowie, zanim cokolwiek zapłacisz.
-        </p>
-        <p>
-          Konfigurator można też kupić na wyłączność. Cenę i warunki ustalamy indywidualnie,
-          <a href="#kontakt">porozmawiajmy</a>.
+          Potrzebujesz nietypowych elementów albo zmian technicznych? Zakres i koszt ustalamy, zanim
+          cokolwiek zapłacisz.
         </p>
         <p class="muted" id="p-note" hidden></p>
       </section>
