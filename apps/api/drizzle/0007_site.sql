@@ -3,11 +3,13 @@ CREATE TABLE "leads" (
 	"name" text NOT NULL,
 	"company" text DEFAULT '' NOT NULL,
 	"phone" text NOT NULL,
+	"email" text DEFAULT '' NOT NULL,
 	"kind" text NOT NULL,
 	"day" date,
 	"part" text NOT NULL,
 	"message" text DEFAULT '' NOT NULL,
 	"consent" text,
+	"email_consent" text,
 	"done_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );

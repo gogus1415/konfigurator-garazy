@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   callConsentText,
+  EMAIL_CONSENT_TEXT,
   leadInputSchema,
   siteSettingsSchema,
   type SiteSettings,
@@ -61,6 +62,7 @@ export async function siteRoutes(app: FastifyInstance, deps: AppDeps) {
         ...p.data,
         day: p.data.day || null,
         consent: p.data.consent ? callConsentText(company) : null,
+        emailConsent: p.data.emailConsent ? EMAIL_CONSENT_TEXT : null,
       });
       return reply.code(201).send({ ok: true });
     },

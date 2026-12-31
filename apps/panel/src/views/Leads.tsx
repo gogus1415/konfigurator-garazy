@@ -21,7 +21,9 @@ interface Lead {
   day: string | null;
   part: DayPart;
   message: string;
+  email: string;
   consent: string | null;
+  emailConsent: string | null;
   doneAt: string | null;
   createdAt: string;
 }
@@ -87,10 +89,16 @@ export function Leads() {
               <div className="lead__what">
                 <span>{MEETING_LABEL[l.kind]}</span>
                 <span className="muted">{when(l)}</span>
+                {l.email && <a href={`mailto:${l.email}`}>{l.email}</a>}
                 {l.message && <p className="lead__msg">{l.message}</p>}
                 {l.consent && (
                   <span className="muted small" title={l.consent}>
                     Zgoda na późniejsze telefony z ofertą
+                  </span>
+                )}
+                {l.emailConsent && (
+                  <span className="muted small" title={l.emailConsent}>
+                    Zgoda na ofertę e-mailem z {formatDate(l.createdAt)}
                   </span>
                 )}
               </div>

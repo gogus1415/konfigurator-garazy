@@ -60,6 +60,12 @@ test('request for a call reaches the platform owner', async ({ page }) => {
   await page.getByLabel('Telefon', { exact: true }).first().fill('600 100 200');
   await page.getByLabel('Firma (opcjonalnie)').fill(name);
   await page.getByRole('radio', { name: 'Online' }).check();
+  const emailConsent = page.getByRole('checkbox', { name: /na podany adres e-mail/ });
+  await expect(emailConsent).not.toBeChecked();
+  await emailConsent.check();
+  await page.getByRole('button', { name: 'Poproś o rozmowę' }).click();
+  await expect(page.locator('#l-error')).toContainText('Wpisz adres e-mail');
+  await page.getByLabel('E-mail (opcjonalnie)').fill('jan@firma.test');
   await page.locator('#l-day').selectOption({ index: 2 });
   await page.getByRole('button', { name: 'Poproś o rozmowę' }).click();
   await expect(page.locator('#l-done')).toContainText('600 100 200');
@@ -71,7 +77,12 @@ test('request for a call reaches the platform owner', async ({ page }) => {
   await page.getByRole('link', { name: 'Zgłoszenia' }).click();
   const lead = page.getByTestId('leads').getByRole('listitem').filter({ hasText: name });
   await expect(lead).toContainText('Spotkanie online');
-  await expect(lead.getByRole('link')).toHaveAttribute('href', 'tel:600100200');
+  await expect(lead.getByRole('link', { name: '600 100 200' })).toHaveAttribute(
+    'href',
+    'tel:600100200',
+  );
+  await expect(lead).toContainText('jan@firma.test');
+  await expect(lead).toContainText('Zgoda na ofertę e-mailem z');
   if (shots)
     await page.screenshot({
       path: `../../docs/screenshots/panel/${test.info().project.name}-zgloszenia.png`,

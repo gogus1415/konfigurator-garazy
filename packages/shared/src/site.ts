@@ -64,20 +64,28 @@ export const DAY_PART_LABEL: Record<DayPart, string> = {
 export const callConsentText = (company: string) =>
   `Zgadzam się, aby ${company} zadzwonił do mnie z ofertą konfiguratora także później. Zgodę mogę wycofać w każdej chwili.`;
 
-export const leadInputSchema = z.object({
-  name: z.string().trim().min(2).max(120),
-  company: z.string().trim().max(160).default(''),
-  phone: z
-    .string()
-    .trim()
-    .max(32)
-    .regex(/^[+0-9 ()-]+$/)
-    .refine((v) => v.replace(/\D/g, '').length >= 9),
-  kind: z.enum(MEETING_KINDS),
-  /** Preferred day; empty = any. */
-  day: z.union([z.iso.date(), z.literal('')]).default(''),
-  part: z.enum(DAY_PARTS).default('any'),
-  message: z.string().trim().max(2000).default(''),
-  consent: z.boolean().default(false),
-});
+/** Same rules, for sending the offer by e-mail (needs an address). */
+export const EMAIL_CONSENT_TEXT =
+  'Zgadzam się na przesłanie oferty konfiguratora na podany adres e-mail. Zgodę mogę wycofać w każdej chwili.';
+
+export const leadInputSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120),
+    company: z.string().trim().max(160).default(''),
+    phone: z
+      .string()
+      .trim()
+      .max(32)
+      .regex(/^[+0-9 ()-]+$/)
+      .refine((v) => v.replace(/\D/g, '').length >= 9),
+    email: z.union([z.email().max(200), z.literal('')]).default(''),
+    kind: z.enum(MEETING_KINDS),
+    /** Preferred day; empty = any. */
+    day: z.union([z.iso.date(), z.literal('')]).default(''),
+    part: z.enum(DAY_PARTS).default('any'),
+    message: z.string().trim().max(2000).default(''),
+    consent: z.boolean().default(false),
+    emailConsent: z.boolean().default(false),
+  })
+  .refine((v) => !v.emailConsent || v.email !== '', { path: ['email'] });
 export type LeadInput = z.infer<typeof leadInputSchema>;

@@ -302,14 +302,28 @@ form.addEventListener('submit', async (e) => {
   const error = $('l-error');
   const name = $<HTMLInputElement>('l-name');
   const phone = $<HTMLInputElement>('l-phone');
+  const email = $<HTMLInputElement>('l-email');
   const badName = data.name!.trim().length < 2;
   const badPhone =
     !/^[+0-9 ()-]+$/.test(data.phone!.trim()) || data.phone!.replace(/\D/g, '').length < 9;
   name.setAttribute('aria-invalid', String(badName));
   phone.setAttribute('aria-invalid', String(badPhone));
+  const noEmail = data.emailConsent === 'on' && !data.email!.trim();
+  const badEmail = noEmail || !email.checkValidity();
+  email.setAttribute('aria-invalid', String(badEmail));
   if (badName || badPhone) {
     show(error, badName ? 'Wpisz imię i nazwisko.' : 'Wpisz numer telefonu, co najmniej 9 cyfr.');
     (badName ? name : phone).focus();
+    return;
+  }
+  if (badEmail) {
+    show(
+      error,
+      noEmail
+        ? 'Wpisz adres e-mail albo odznacz zgodę na ofertę e-mailem.'
+        : 'Popraw adres e-mail, na przykład biuro@firma.pl.',
+    );
+    email.focus();
     return;
   }
   show(error, '');
@@ -319,7 +333,9 @@ form.addEventListener('submit', async (e) => {
   try {
     const r = await post('/api/public/leads', {
       ...data,
+      email: data.email!.trim(),
       consent: data.consent === 'on',
+      emailConsent: data.emailConsent === 'on',
     });
     if (!r.ok) {
       show(

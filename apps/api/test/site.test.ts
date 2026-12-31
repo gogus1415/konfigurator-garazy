@@ -87,12 +87,20 @@ describe('page for companies', () => {
   });
 
   it('stores requests for a call; only the platform owner sees them', async () => {
-    const sent = await call('POST', '/api/public/leads', '', { ...LEAD, consent: true });
+    const sent = await call('POST', '/api/public/leads', '', {
+      ...LEAD,
+      email: 'jan@firma.test',
+      consent: true,
+      emailConsent: true,
+    });
     expect(sent.statusCode).toBe(201);
     const bot = await call('POST', '/api/public/leads', '', { ...LEAD, website: 'spam' });
     expect(bot.statusCode).toBe(201);
     const short = await call('POST', '/api/public/leads', '', { ...LEAD, phone: '123' });
     expect(short.json().fields).toEqual(['phone']);
+
+    const noAddress = await call('POST', '/api/public/leads', '', { ...LEAD, emailConsent: true });
+    expect(noAddress.json().fields).toEqual(['email']);
 
     const producer = await login('biuro@example.test');
     expect((await call('GET', '/api/panel/admin/leads', producer)).statusCode).toBe(403);
@@ -106,6 +114,11 @@ describe('page for companies', () => {
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ ...LEAD, part: 'any', doneAt: null });
     expect(items[0].consent).toContain('Softberry Dawid Janus zadzwonił');
+    expect(items[0]).toMatchObject({
+      email: 'jan@firma.test',
+      emailConsent:
+        'Zgadzam się na przesłanie oferty konfiguratora na podany adres e-mail. Zgodę mogę wycofać w każdej chwili.',
+    });
     expect(await open()).toBe(1);
     const url = `/api/panel/admin/leads/${items[0].id}`;
     expect((await call('PATCH', url, admin, { done: true })).statusCode).toBe(200);
@@ -123,6 +136,8 @@ describe('page for companies', () => {
       .where(eq(leads.name, 'Stary Wpis'));
     await purgeLeads(ctx.db);
     expect((await ctx.db.select().from(leads)).map((l) => l.name)).toEqual(['Jan Próbny']);
+    const [plain] = await ctx.db.select().from(leads);
+    expect(plain).toMatchObject({ email: '', consent: null, emailConsent: null });
   });
 });
 

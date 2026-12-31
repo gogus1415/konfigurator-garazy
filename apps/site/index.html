@@ -512,6 +512,10 @@
               <label for="l-company">Firma (opcjonalnie)</label
               ><input id="l-company" name="company" autocomplete="organization" maxlength="160" />
             </div>
+            <div class="field">
+              <label for="l-email">E-mail (opcjonalnie)</label
+              ><input id="l-email" name="email" type="email" autocomplete="email" maxlength="200" />
+            </div>
             <fieldset class="field">
               <legend>Jak porozmawiamy?</legend>
               <div class="seg">
@@ -555,6 +559,13 @@
                 Zgadzam się, aby <span data-company>Softberry Dawid Janus</span> zadzwonił do mnie z
                 ofertą konfiguratora także później. Zgodę mogę wycofać w każdej chwili.
                 (opcjonalnie)
+              </span>
+            </label>
+            <label class="check">
+              <input type="checkbox" name="emailConsent" />
+              <span>
+                Zgadzam się na przesłanie oferty konfiguratora na podany adres e-mail. Zgodę mogę
+                wycofać w każdej chwili. (opcjonalnie)
               </span>
             </label>
             <div class="trap" aria-hidden="true">

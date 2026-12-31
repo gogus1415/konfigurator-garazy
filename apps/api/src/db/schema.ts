@@ -321,12 +321,15 @@ export const leads = pgTable(
     name: text('name').notNull(),
     company: text('company').notNull().default(''),
     phone: text('phone').notNull(),
+    email: text('email').notNull().default(''),
     kind: text('kind').$type<MeetingKind>().notNull(),
     day: date('day'),
     part: text('part').$type<DayPart>().notNull(),
     message: text('message').notNull().default(''),
     /** Wording of the consent to later sales calls, given at `createdAt`; null = not given. */
     consent: text('consent'),
+    /** Same for the offer sent by e-mail. */
+    emailConsent: text('email_consent'),
     /** Set once the owner has got back to them. */
     doneAt: timestamp('done_at', { withTimezone: true }),
     createdAt: created(),
