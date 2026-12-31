@@ -200,19 +200,10 @@ main > .wrap {
   height: 64px;
 }
 .logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   margin-right: auto;
-  font-size: 19px;
-  font-weight: 600;
-  text-decoration: none;
 }
-.logo svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.5;
-  stroke-linejoin: round;
+.logo img {
+  display: block;
 }
 .top__nav {
   display: flex;
